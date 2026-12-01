@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
 import pt.ipleiria.museuvirtual.data.PickedPhoto
 import pt.ipleiria.museuvirtual.domain.PhotoRules
 
@@ -69,10 +70,13 @@ fun sampleSize(width: Int, height: Int, maxPx: Int): Int {
  * Imagem de um Uri reduzida (ImageDecoder aplica a rotação EXIF). Devolve também o tamanho original.
  * null se não abrir (ficheiro estragado ou permissão perdida).
  */
-fun decodeUri(context: Context, uri: Uri, maxPx: Int): Triple<ImageBitmap, Int, Int>? = try {
+fun decodeUri(context: Context, uri: Uri, maxPx: Int): Triple<ImageBitmap, Int, Int>? =
+    decode(ImageDecoder.createSource(context.contentResolver, uri), maxPx)
+
+private fun decode(source: ImageDecoder.Source, maxPx: Int): Triple<ImageBitmap, Int, Int>? = try {
     var w = 0
     var h = 0
-    val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+    val bmp = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         w = info.size.width
         h = info.size.height
         decoder.setTargetSampleSize(sampleSize(w, h, maxPx))
@@ -82,12 +86,17 @@ fun decodeUri(context: Context, uri: Uri, maxPx: Int): Triple<ImageBitmap, Int, 
     null
 }
 
-/** Miniatura de um Uri (content:// ou ficheiro), carregada fora da thread da UI. */
+/** Imagem de um content:// (escolhida no telemóvel) ou http (servidor, com cache do ApiClient), fora da thread da UI. */
 @Composable
 fun UriImage(uri: String, modifier: Modifier = Modifier, maxPx: Int = THUMB_MAX_PX, contentScale: ContentScale = ContentScale.Crop) {
     val context = LocalContext.current
     val img by produceState<ImageBitmap?>(null, uri) {
-        value = withContext(Dispatchers.IO) { decodeUri(context, Uri.parse(uri), maxPx)?.first }
+        value = withContext(Dispatchers.IO) {
+            if (uri.startsWith("http")) {
+                val bytes = try { AppGraph.api.bytes(uri) } catch (e: Exception) { null }
+                bytes?.let { decode(ImageDecoder.createSource(ByteBuffer.wrap(it)), maxPx)?.first }
+            } else decodeUri(context, Uri.parse(uri), maxPx)?.first
+        }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         img?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = contentScale) }
@@ -172,7 +181,7 @@ fun NewPhotoScreen(vm: PhotosViewModel, onCreated: (List<String>) -> Unit) {
             Button(
                 onClick = {
                     busy = true
-                    vm.add(ok.map { PickedPhoto(it.uri.toString(), it.width, it.height) }) { ids ->
+                    vm.add(ok.map { PickedPhoto(it.uri.toString(), it.width, it.height) }, onFail = { busy = false }) { ids ->
                         picked = emptyList()
                         busy = false
                         onCreated(ids)
@@ -183,7 +192,7 @@ fun NewPhotoScreen(vm: PhotosViewModel, onCreated: (List<String>) -> Unit) {
             ) {
                 Icon(Icons.Filled.Check, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (ok.size == 1) "Criar ficha" else "Criar ${ok.size} fichas")
+                Text(if (busy) "A enviar…" else if (ok.size == 1) "Criar ficha" else "Criar ${ok.size} fichas")
             }
         }
     }

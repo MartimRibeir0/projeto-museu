@@ -1,6 +1,6 @@
 # Museu Virtual Pessoal — Checklist (atualizada)
 
-Exportado em 18/11/2026, 16:10:33. Concluídas: 34/154. Última atualização: 27/11/2026.
+Exportado em 18/11/2026, 16:10:33. Concluídas: 39/154. Última atualização: 27/11/2026.
 PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
 > Prioridade P0 = bloqueante; P1 = importante; P2 = extra.
 
@@ -10,7 +10,8 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
 - **Feito:** T038, T039 (testados no Samsung A55), T041, T042, T043, T044, T045 (app Android: navegação, coleção, seleção múltipla, ficha e camada de dados com dados fictícios; testado no emulador Pixel_8, 9 testes unitários a passar).
 - **Unity:** toque com dois dedos (andar + olhar ao mesmo tempo, T038) e molduras de formato fixo (T039). APK com tudo em `MuseuVirtual.apk`.
 - **App:** ecrã "Museu 3D" com cartões de coleção, "Selecionar todas", resumo de salas/fotografias e ajuda dos comandos.
-- **Atalho:** dados da app só em memória (perdem-se ao fechar) até haver cliente HTTP e cache (T046/T047).
+- **Feito (tarde):** T046, T059, T060, T065, T068: app e museu ligados ao backend; DEMO 1 (T077) a funcionar no emulador, falta a IA e o telemóvel.
+- **Correção:** molduras não se ajustavam no telemóvel (malha sem Read/Write); só falhava fora do Editor.
 
 ### 2026-11-26
 - **Feito:** T024, T025, T026, T027, T028, T029, T030, T031, T032, T033, T034, T035 (parte Blender toda feita; import no Unity e FPS no Android ficam em T036/T038).
@@ -260,14 +261,16 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Aceitação:** Mocks substituíveis por API sem refazer UI.
   - **Prazo:** 2026-11-29
   - **Feito (2026-11-27):** `data/Dtos.kt` com `PhotoDto`, `LabelDto`, `ExhibitionDto`, `DeviceDto`, `PredictionDto` (campos iguais a `backend/app/schemas.py`) e mapeamentos para `domain/Models.kt`; interface `PhotoRepository` com `FakePhotoRepository` em memória. A UI só fala com a interface: trocar pela API (T046) muda só `AppGraph`. Testes em `app/src/test/.../domain/RulesTest.kt` (validação, ficheiros, exposições ao guardar/apagar).
-- [ ] **T046 · DDM · P0** — Configurar cliente HTTPS
+- [x] **T046 · DDM · P0** — Configurar cliente HTTPS
   - **Passos:** Integrar Retrofit/OkHttp ou Ktor Client, timeouts, log em debug, serialização JSON e URL de desenvolvimento configurável.
   - **Aceitação:** Chamada GET de teste ao backend.
   - **Prazo:** 2026-11-29
+  - **Feito (2026-11-27):** OkHttp 4.12 (`data/ApiClient.kt`): timeouts (5 s ligação, 30 s leitura, 60 s envio), registo dos pedidos só em debug, JSON com org.json do Android (`data/Json.kt`, sem plugin). Endereço do servidor configurável na app (cartão "Servidor" no separador Museu 3D e no ecrã de erro da Coleção, com teste a `/health`); por omissão `http://127.0.0.1:8000` com `adb reverse tcp:8000 tcp:8000`. HTTP sem TLS só em debug (`usesCleartextTraffic` por build type; HTTPS em T075). `ApiPhotoRepository` substitui o fake (que fica para os testes). Testes em `JsonTest.kt`.
 - [ ] **T047 · DDM · P1** — Configurar cache local simples
   - **Passos:** Room opcional para fichas/miniaturas, ou cache com Coil; evitar sincronização offline complexa no MVP.
   - **Aceitação:** Coleção carrega sem repetir downloads desnecessários.
   - **Prazo:** 2026-11-29
+  - **Atualização (2026-11-27):** Cache HTTP do OkHttp (50 MB em disco): as imagens revalidam-se por ETag em vez de se descarregarem outra vez. Falta cache das fichas para abrir sem rede.
 - [ ] **T048 · AAP · P0** — Implementar pipeline de preparação de dados
   - **Passos:** Normalizar RGB e tamanhos, descartar duplicados, dividir por grupos relacionados em treino/validação/teste; documentar semente.
   - **Aceitação:** Script reproduzível sem leakage.
@@ -322,14 +325,16 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Associar frameId/photoId/exhibitionId; texture no material da superfície interna, preservar proporção sem deformar imagem.
   - **Aceitação:** Uma fotografia do backend aparece na moldura certa.
   - **Prazo:** 2026-12-06
-- [ ] **T059 · RVA · P0** — Unity: obter dados de exposição pela API
+- [x] **T059 · RVA · P0** — Unity: obter dados de exposição pela API
   - **Passos:** Cliente HTTP em C# para GET /exhibitions/{id} e respectivas fotos; gerir token/autorização conforme contrato.
   - **Aceitação:** Instancia pelo menos uma exposição real.
   - **Prazo:** 2026-12-06
-- [ ] **T060 · RVA · P0** — Unity: descarregar miniaturas e texturas
+  - **Feito (2026-11-27):** `ExhibitionApi.cs`: a app passa só `exhibitions` (ids) e `apiBaseUrl` (contrato v1 §5); o Unity pede `GET /exhibitions/{id}` e `GET /photos?exhibitionId=` e monta uma sala por exposição, pela ordem de `position`, antes das coleções do APK. A ficha do quadro mostra título, descrição, memória e categorias confirmadas. Backend: o filtro passou a chamar-se `exhibitionId` como no contrato (teste novo). Verificado em `MuseumSetup.CheckExhibitionJson`.
+- [x] **T060 · RVA · P0** — Unity: descarregar miniaturas e texturas
   - **Passos:** Download assíncrono, cache de miniaturas, tratamento de URL inválida e descarte de Texture2D quando já não visível.
   - **Aceitação:** Carregamento sem congelar a cena.
   - **Prazo:** 2026-12-06
+  - **Feito (2026-11-27):** Os originais descarregam-se com `UnityWebRequest` sala a sala (o mesmo streaming das coleções do APK: só as salas perto do visitante, máx. 8) e reduzem-se a 512 px na GPU. Corrigido também um erro que só existia no telemóvel: a malha da moldura não tinha Read/Write e o `Resize` falhava, por isso as molduras não se ajustavam ao formato (`MuseumModelPostprocessor`).
 - [ ] **T061 · RVA · P0** — Unity: mapear posições e ordem das molduras
   - **Passos:** Gerar layout com posições fixas ou slots e IDs persistentes, evitando que fotos mudem aleatoriamente de quadro.
   - **Aceitação:** Mesma coleção gera disposição previsível.
@@ -346,10 +351,11 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Abrir, suspender, retomar e fechar Unity repetidamente; gerir estados/áudio/orientação/tecla Back.
   - **Aceitação:** 10 ciclos sem crash nem estado perdido.
   - **Prazo:** 2026-12-06
-- [ ] **T065 · DDM · P0** — Implementar upload multipart real
+- [x] **T065 · DDM · P0** — Implementar upload multipart real
   - **Passos:** Usar ContentResolver para obter stream do Uri e enviar imagem por multipart com feedback de progresso; lidar com cancelamento.
   - **Aceitação:** Imagem nova aparece no backend.
   - **Prazo:** 2026-12-06
+  - **Feito (2026-11-27):** Upload `multipart/form-data` (campo `file`) para `POST /photos`. Antes de enviar a app reduz para ≤ 2560 px e converte para JPEG 88 (`jpegForUpload`): HEIC passa a funcionar (o backend só aceita JPEG/PNG/WebP), cabe nos 10 MB e não leva EXIF/GPS. Falhas por fotografia: as outras seguem e aparece "N fotografias não foram enviadas".
 - [ ] **T066 · DDM · P0** — Integrar endpoint de análise da IA
   - **Passos:** POST /photos/{id}/analyze; aceitar taskId e consultar estado até receber categorias/scores/versão do modelo.
   - **Aceitação:** UI exibe resposta real de IA.
@@ -358,10 +364,11 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Permitir aceitar/rejeitar/editar sugestões e não mostrar confiança como certeza; bloquear gravação de fichas incompletas.
   - **Aceitação:** Categorias humanas ficam distintas das candidatas.
   - **Prazo:** 2026-12-06
-- [ ] **T068 · DDM · P0** — Guardar e editar ficha no backend
+- [x] **T068 · DDM · P0** — Guardar e editar ficha no backend
   - **Passos:** PUT/PATCH foto com título, memória, tags confirmadas, exposição; mostrar sucesso/erro e garantir consistência.
   - **Aceitação:** Atualizar ficha sobrevive a reinício da app.
   - **Prazo:** 2026-12-06
+  - **Feito (2026-11-27):** "Guardar ficha" faz `PATCH /photos/{id}` (título, descrição, memória, categorias) e acerta as exposições com `PUT`/`DELETE /exhibitions/{id}/photos/{photoId}` (entra no fim da exposição); "Nova exposição" na ficha faz `POST /exhibitions`. Apagar → `DELETE /photos/{id}`. Erros de rede aparecem numa snackbar e a ficha fica como estava.
 - [ ] **T069 · DDM · P0** — Criar grelha de coleção com Coil
   - **Passos:** Mostrar miniaturas, filtros simples por categoria/exposição, abrir detalhe e eliminar quando autorizado.
   - **Aceitação:** Fotos do backend visíveis e editáveis.
@@ -398,6 +405,7 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Usar uma fotografia real ou teste: importar → IA → rever → memória → associar exposição → mostrar em moldura Unity.
   - **Aceitação:** Vídeo e checklist de todos os passos até 06/12.
   - **Prazo:** 2026-12-06
+  - **Atualização (2026-11-27):** Percurso a funcionar no emulador com o backend local: escolher 2 fotografias → upload → ficha (título, memória, categoria, nova exposição "Férias") → separador Museu 3D mostra a exposição como sala → no museu as 2 fotografias aparecem nas molduras e a ficha do quadro vem da API. Evidências: `docs/evidencias/2026-11-27-demo1-*.png`. **Falta:** passo da IA (T066/T072), repetir no telemóvel por Wi-Fi e gravar o vídeo.
 - [ ] **T078 · Integração · P0** — Testar falhas do percurso principal
   - **Passos:** Sem rede, classificação lenta, imagem corrompida, saída do Unity e regresso; não perder alterações da ficha.
   - **Aceitação:** Erros reproduzidos com mensagens adequadas.

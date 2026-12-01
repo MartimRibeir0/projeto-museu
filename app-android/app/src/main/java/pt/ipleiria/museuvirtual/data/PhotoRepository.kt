@@ -14,17 +14,23 @@ interface PhotoRepository {
     val photos: StateFlow<List<Photo>>
     val exhibitions: StateFlow<List<Exhibition>>
 
+    /** Volta a pedir tudo à fonte (lança ApiException se falhar). */
+    suspend fun refresh()
+
     /** Fotografias escolhidas no telemóvel, ainda sem ficha. Devolve os ids novos. */
     suspend fun add(picked: List<PickedPhoto>): List<String>
 
     suspend fun saveCard(id: String, title: String, description: String, memory: String, labels: List<Label>, exhibitionIds: List<String>)
 
     suspend fun delete(id: String)
+
+    /** Cria uma exposição vazia e devolve o id. */
+    suspend fun createExhibition(name: String): String
 }
 
 data class PickedPhoto(val uri: String, val width: Int, val height: Int)
 
-// shortcut: tudo em memória (perde-se ao fechar a app); passa a API + cache (T046/T047) quando o backend estiver ligado.
+/** Em memória, para testes e para ver a UI sem servidor. A app usa ApiPhotoRepository. */
 class FakePhotoRepository : PhotoRepository {
     private val _photos = MutableStateFlow<List<Photo>>(emptyList())
     private val _exhibitions = MutableStateFlow(
@@ -63,5 +69,13 @@ class FakePhotoRepository : PhotoRepository {
     override suspend fun delete(id: String) {
         _photos.update { list -> list.filterNot { it.id == id } }
         _exhibitions.update { list -> list.map { it.copy(photoIds = it.photoIds - id) } }
+    }
+
+    override suspend fun refresh() {}
+
+    override suspend fun createExhibition(name: String): String {
+        val e = Exhibition(UUID.randomUUID().toString(), name.trim(), "", emptyList())
+        _exhibitions.update { it + e }
+        return e.id
     }
 }

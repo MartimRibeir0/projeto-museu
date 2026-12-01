@@ -11,4 +11,7 @@ public class BlenderProps : MonoBehaviour
 
     [Tooltip("Identificador do slot de quadro no corredor, p. ex. M01_L.")]
     public string slot;
+
+    [Tooltip("Luz a criar para a cozedura: \"spot\" (aponta para o pai) ou \"area:LxC\" (m, virada para baixo).")]
+    public string lamp;  // "light" já é um membro (obsoleto) de Component
 }

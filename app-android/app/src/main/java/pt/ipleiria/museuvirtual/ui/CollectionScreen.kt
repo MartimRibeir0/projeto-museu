@@ -14,6 +14,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -34,7 +39,12 @@ fun CollectionScreen(vm: PhotosViewModel, onOpen: (String) -> Unit, onAdd: () ->
     val state by vm.collection.collectAsStateWithLifecycle()
     when (val s = state) {
         UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        is UiState.Error -> EmptyState("Não foi possível carregar", s.message, Modifier.fillMaxSize())
+        is UiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(Modifier.padding(16.dp)) {
+                EmptyState("Não foi possível carregar", s.message) { Button(onClick = { vm.refresh() }) { Text("Tentar outra vez") } }
+                ServerCard(onSaved = { vm.refresh() })
+            }
+        }
         UiState.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             EmptyState("A tua coleção está vazia", "Junta fotografias e conta a história de cada uma.") {
                 Button(onClick = onAdd) { Text("Adicionar fotografias") }
@@ -51,7 +61,10 @@ fun CollectionScreen(vm: PhotosViewModel, onOpen: (String) -> Unit, onAdd: () ->
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
-                        Text("Coleção", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Coleção", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, "Atualizar") }
+                        }
                         Text(
                             "${s.data.size} fotografias" + if (pending > 0) " · $pending sem ficha" else "",
                             style = MaterialTheme.typography.bodyMedium,

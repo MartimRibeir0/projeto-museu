@@ -9,7 +9,8 @@ using UnityEngine.Networking;
 /// Monta o museu conforme as coleções escolhidas na app e põe as fotografias nos quadros.
 /// Regra igual a layout() em blender/build_museum.py: a coleção i fica no segmento de corredor i / 2, à esquerda
 /// se i for par; cada sala leva até 10 quadros e liga à seguinte da mesma coleção pela porta do fundo.
-/// As coleções vêm do extra "collections" da app (ids das pastas em assets/colecoes do APK). Sem extra, mostra todas;
+/// As coleções vêm do extra "collections" da app (ids das pastas em assets/colecoes do APK) e as exposições do backend
+/// do extra "exhibitions" (ExhibitionApi; ficam primeiro). Sem extras, mostra todas as do APK;
 /// no Editor lê-as de app-android/app/src/main/assets.
 /// </summary>
 public class MuseumBuilder : MonoBehaviour
@@ -22,8 +23,22 @@ public class MuseumBuilder : MonoBehaviour
     public const int MaxLoaded = 6, MaxKept = 8;
     public const float LoadM = 12f, UnloadM = 18f, HideM = 22f;  // HideM: vê-se até ~2 salas à frente pelas portas
 
-    public GameObject corridor, room;
+    // Variantes com a luz cozida (MuseumSetup.Bake). Corredor: índice = porta à esquerda (1) + à direita (2) + parede
+    // do fundo (4). Sala: 0 = última da coleção (fundo cheio), 1 = com porta para a seguinte.
+    public GameObject[] corridors, rooms;
     [Tooltip("Frame_Landscape: molde, esticado à medida de cada fotografia")] public GameObject frame;
+    [Tooltip("Museu/Text3D: títulos das coleções por cima das portas, escondidos pelas paredes")] public Shader textShader;
+
+    // Cor das paredes de cada coleção, por ordem (repete-se depois da 6.ª).
+    public static readonly Color[] Palette =
+    {
+        new(0.16f, 0.27f, 0.29f),  // petróleo
+        new(0.36f, 0.1f, 0.12f),   // bordéus
+        new(0.15f, 0.25f, 0.16f),  // verde-garrafa
+        new(0.11f, 0.15f, 0.27f),  // azul-noite
+        new(0.5f, 0.27f, 0.16f),   // terracota
+        new(0.27f, 0.15f, 0.25f),  // ameixa
+    };
     [Tooltip("Unlit/Texture: a fotografia vê-se com as cores reais, sem depender da luz")] public Material photoMaterial;
     public Transform lobby;
     [Tooltip("quem se mexe no museu (o Player); as salas carregam-se à volta dele")] public Transform viewer;
@@ -40,6 +55,8 @@ public class MuseumBuilder : MonoBehaviour
     {
         public string id, title;
         public string[] files;
+        public string[] urls;            // exposição da API: original de cada fotografia (null = coleção do APK)
+        public string[] titles, texts;   // ficha de cada fotografia (API); null ou elemento null = texto automático
     }
 
     /// <summary>Sala (ou a sala inicial) com os quadros que lhe cabem; as fotografias vêm e vão com a distância.</summary>
@@ -56,7 +73,12 @@ public class MuseumBuilder : MonoBehaviour
 
     IEnumerator Start()
     {
-        Build(Collections());
+        // Exposições da API (app com servidor) primeiro, depois as coleções do APK escolhidas.
+        var cols = new List<Coll>();
+        var (api, ids) = ExhibitionApi.FromIntent();
+        if (!string.IsNullOrEmpty(api) && ids.Length > 0) yield return ExhibitionApi.Load(api, ids, cols);
+        cols.AddRange(Collections());
+        Build(cols);
         if (viewer == null) viewer = Camera.main.transform;
         while (true)
         {
@@ -73,27 +95,21 @@ public class MuseumBuilder : MonoBehaviour
         var segs = new List<Transform>();
         for (int s = 0; s < nSeg; s++)
         {
-            var seg = Spawn(corridor, segPos + segStep * s, segRot);
             bool left = 2 * s < cols.Count, right = 2 * s + 1 < cols.Count;
-            Keep(seg, "_Wall_L_Door", left);
-            Keep(seg, "_Wall_L_Solid", !left);
-            Keep(seg, "_Wall_R_Door", right);
-            Keep(seg, "_Wall_R_Solid", !right);
-            Keep(seg, "_EndWall", s == nSeg - 1);
-            segs.Add(seg);
+            segs.Add(Spawn(corridors[(left ? 1 : 0) + (right ? 2 : 0) + (s == nSeg - 1 ? 4 : 0)], segPos + segStep * s, segRot));
         }
 
         for (int i = 0; i < cols.Count; i++)
         {
             var c = cols[i];
             var anchor = Find(segs[i / 2], i % 2 == 0 ? "_Anchor_L" : "_Anchor_R");
-            int rooms = Mathf.Max(1, Mathf.CeilToInt(c.files.Length / (float)RoomSlots));
-            for (int r = 0; r < rooms; r++)
+            int n = Mathf.Max(1, Mathf.CeilToInt(c.files.Length / (float)RoomSlots));
+            for (int r = 0; r < n; r++)
             {
-                var rm = Spawn(room, anchor.TransformPoint(roomPos), anchor.rotation * roomRot);
-                Keep(rm, "_FarWall_Door", r < rooms - 1);
-                Keep(rm, "_FarWall_Solid", r == rooms - 1);
+                var rm = Spawn(rooms[r < n - 1 ? 1 : 0], anchor.TransformPoint(roomPos), anchor.rotation * roomRot);
+                Tint(rm, Palette[i % Palette.Length]);
                 var area = NewArea(rm, rm.gameObject);
+                if (r == 0) DoorTitle(c.title, anchor, area.bounds.center);
                 var slots = Slots(rm);
                 for (int k = 0; k < RoomSlots; k++)
                     if (r * RoomSlots + k < c.files.Length) area.jobs.Add((slots[k], c, r * RoomSlots + k));
@@ -152,9 +168,10 @@ public class MuseumBuilder : MonoBehaviour
         {
             string rel = $"{Dir}/{c.id}/{c.files[photo]}";
             byte[] bytes = null;
-            if (Application.platform == RuntimePlatform.Android)
+            if (c.urls != null || Application.platform == RuntimePlatform.Android)
             {
-                using var req = UnityWebRequest.Get($"{Application.streamingAssetsPath}/{rel}");  // jar:file://...!/assets
+                using var req = UnityWebRequest.Get(c.urls != null ? c.urls[photo] : $"{Application.streamingAssetsPath}/{rel}");  // API ou jar:file://...!/assets
+                req.timeout = 20;
                 yield return req.SendWebRequest();
                 if (req.result == UnityWebRequest.Result.Success) bytes = req.downloadHandler.data;
                 else Debug.LogWarning($"[MuseumBuilder] {rel}: {req.error}");
@@ -242,10 +259,13 @@ public class MuseumBuilder : MonoBehaviour
         area.hung.Add(tex);
 
         var info = f.GetComponent<FrameInfo>();
-        info.title = $"{c.title} — {photo + 1} de {c.files.Length}";
+        info.title = c.titles?[photo] ?? $"{c.title} — {photo + 1} de {c.files.Length}";
         info.category = $"Moldura {format}";
-        info.description = $"{c.files[photo]}, {c.title}. Original {Mathf.RoundToInt(a * 100) / 100f}:1"
-                           + (Mathf.Abs(a / shown - 1) < 0.02f ? "." : ", cortada ao centro para caber na moldura.");
+        if (c.urls != null)  // fotografia da API: a ficha escrita na app
+            info.description = (c.texts?[photo] ?? "Sem descrição.") + $"\n\n{c.title} — {photo + 1} de {c.files.Length}";
+        else
+            info.description = $"{c.files[photo]}, {c.title}. Original {Mathf.RoundToInt(a * 100) / 100f}:1"
+                               + (Mathf.Abs(a / shown - 1) < 0.02f ? "." : ", cortada ao centro para caber na moldura.");
     }
 
     /// <summary>
@@ -287,7 +307,67 @@ public class MuseumBuilder : MonoBehaviour
     {
         var t = Instantiate(prefab, transform).transform;
         Place(t, pos, rot);
+        ApplyLighting(t);
         return t;
+    }
+
+    /// <summary>
+    /// Lightmaps do módulo (fora do Play o Awake não corre) e caixa do reflection probe: no built-in a caixa é sempre
+    /// alinhada com os eixos do mundo, por isso refaz-se à medida do módulo já rodado.
+    /// </summary>
+    public static void ApplyLighting(Transform module)
+    {
+        if (module.TryGetComponent<BakedLighting>(out var baked)) baked.Apply();
+        var probe = module.GetComponentInChildren<ReflectionProbe>();
+        if (probe == null) return;
+        var rs = module.GetComponentsInChildren<MeshRenderer>();
+        var b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        probe.transform.position = b.center;
+        probe.center = Vector3.zero;
+        probe.size = b.size;
+    }
+
+    /// <summary>Paredes da sala na cor da coleção (só os materiais GalleryWall; o resto da sala fica igual).</summary>
+    static void Tint(Transform room, Color color)
+    {
+        var block = new MaterialPropertyBlock();
+        block.SetColor("_Color", color);
+        foreach (var r in room.GetComponentsInChildren<Renderer>(true))
+        {
+            var ms = r.sharedMaterials;
+            for (int k = 0; k < ms.Length; k++)
+                if (ms[k] != null && ms[k].name.StartsWith("GalleryWall")) r.SetPropertyBlock(block, k);
+        }
+    }
+
+    Material titleMaterial;
+
+    /// <summary>Nome da coleção em letras douradas por cima da porta, do lado do corredor (encolhe se for comprido).</summary>
+    void DoorTitle(string text, Transform anchor, Vector3 roomCenter)
+    {
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (titleMaterial == null)
+        {
+            titleMaterial = new Material(font.material);
+            if (textShader != null) titleMaterial.shader = textShader;
+            Font.textureRebuilt += f => { if (f == font && titleMaterial != null) titleMaterial.mainTexture = f.material.mainTexture; };
+        }
+        var into = Vector3.ProjectOnPlane(roomCenter - anchor.position, Vector3.up).normalized;
+        var go = new GameObject("CollectionTitle");
+        go.transform.SetParent(anchor, false);
+        go.transform.SetPositionAndRotation(anchor.position + Vector3.up * 2.76f - into * 0.115f, Quaternion.LookRotation(into));
+        var t = go.AddComponent<TextMesh>();
+        t.font = font;
+        t.fontSize = 96;
+        t.characterSize = 0.02f;
+        t.anchor = TextAnchor.MiddleCenter;
+        t.alignment = TextAlignment.Center;
+        t.color = new Color(0.95f, 0.78f, 0.42f);
+        t.text = text;
+        go.GetComponent<MeshRenderer>().sharedMaterial = titleMaterial;
+        float w = text.Length * 0.115f;  // largura aproximada; limite: entre as pilastras do corredor
+        if (w > 3.2f) t.characterSize *= 3.2f / w;
     }
 
     /// <summary>Põe a instância de forma a que o nó do Blender (único filho da raiz do FBX) fique na pose dada.</summary>
@@ -300,11 +380,6 @@ public class MuseumBuilder : MonoBehaviour
 
     static Transform Find(Transform root, string suffix) =>
         root.GetComponentsInChildren<Transform>(true).First(t => t.name.EndsWith(suffix));
-
-    static void Keep(Transform root, string suffix, bool keep)
-    {
-        if (!keep) Kill(Find(root, suffix).gameObject);
-    }
 
     static void Kill(Object o)
     {

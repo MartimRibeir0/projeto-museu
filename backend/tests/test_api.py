@@ -137,3 +137,12 @@ def test_commands_idempotent():
     assert client.get(f"{API}/commands/{cid}").json()["id"] == cid
     assert client.post(f"{API}/devices/{sensor_id}/commands", json=body).status_code == 400
     assert client.get(f"{API}/devices/{sensor_id}/readings/latest").status_code == 404
+
+
+def test_list_photos_by_exhibition_uses_contract_param():
+    a, b = upload().json(), upload().json()
+    ex = client.post(f"{API}/exhibitions", json={"name": "Férias"}).json()
+    client.put(f"{API}/exhibitions/{ex['id']}/photos/{a['id']}", json={"position": 0})
+    got = client.get(f"{API}/photos", params={"exhibitionId": ex["id"]}).json()
+    assert [p["id"] for p in got] == [a["id"]]
+    assert len(client.get(f"{API}/photos").json()) == 2

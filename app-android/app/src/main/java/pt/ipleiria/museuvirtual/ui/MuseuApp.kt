@@ -13,7 +13,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -45,8 +50,14 @@ fun MuseuApp() {
     val nav = rememberNavController()
     val vm: PhotosViewModel = viewModel { PhotosViewModel(AppGraph.photos) }  // um para a app toda (estado da sessão)
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val snackbar = remember { SnackbarHostState() }
+    val message by vm.message.collectAsStateWithLifecycle()
+    LaunchedEffect(message) {
+        message?.let { snackbar.showSnackbar(it); vm.messageShown() }
+    }
     MaterialTheme {
         Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (Tab.entries.any { it.route == route }) NavigationBar {
                     Tab.entries.forEach {
@@ -67,10 +78,10 @@ fun MuseuApp() {
                 composable(Tab.NEW_PHOTO.route) {
                     // Depois de criar: ficha da 1.ª; recuar volta à coleção, não à escolha já feita.
                     NewPhotoScreen(vm) { ids ->
-                        nav.navigate(card(ids.first())) { popUpTo(Tab.COLLECTION.route) }
+                        ids.firstOrNull()?.let { nav.navigate(card(it)) { popUpTo(Tab.COLLECTION.route) } }
                     }
                 }
-                composable(Tab.EXHIBITIONS.route) { ExhibitionsScreen() }
+                composable(Tab.EXHIBITIONS.route) { ExhibitionsScreen(vm) }
                 composable(CARD) { entry ->
                     EditPhotoScreen(
                         vm, entry.arguments?.getString("id").orEmpty(),

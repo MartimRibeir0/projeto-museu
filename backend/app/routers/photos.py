@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -48,7 +48,7 @@ async def upload(file: UploadFile, db: Session = Depends(get_db), user: User = D
 
 @router.get("", response_model=list[PhotoOut])
 def list_photos(
-    exhibition_id: uuid.UUID | None = None,
+    exhibition_id: uuid.UUID | None = Query(default=None, alias="exhibitionId"),  # nome do contrato v1
     label: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(current_user),

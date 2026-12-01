@@ -78,6 +78,8 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
     val labels = remember(id) { mutableStateListOf(*photo.labels.toTypedArray()) }
     val chosenEx = remember(id) { mutableStateListOf(*photo.exhibitionIds.toTypedArray()) }
     var errors by remember(id) { mutableStateOf(emptyMap<String, String>()) }
+    var newEx by rememberSaveable(id) { mutableStateOf("") }
+    var saving by remember(id) { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     fun addLabel(name: String) {
@@ -103,7 +105,7 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             UriImage(
-                photo.uri,
+                photo.fileUri,
                 Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(12.dp)),
                 maxPx = 1200, contentScale = ContentScale.Fit,
             )
@@ -162,15 +164,29 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
                     )
                 }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    newEx, { newEx = it.take(100) }, Modifier.weight(1f),
+                    label = { Text("Nova exposição") }, singleLine = true,
+                )
+                IconButton(
+                    onClick = { vm.createExhibition(newEx) { chosenEx += it; newEx = "" } },
+                    enabled = newEx.isNotBlank(),
+                ) { Icon(Icons.Filled.Add, "Criar exposição") }
+            }
 
             Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Button(
                     onClick = {
                         errors = CardRules.validate(title, labels)
-                        if (errors.isEmpty()) vm.save(id, title, description, memory, labels.toList(), chosenEx.toList(), onDone)
+                        if (errors.isEmpty()) {
+                            saving = true
+                            vm.save(id, title, description, memory, labels.toList(), chosenEx.toList(), onDone).invokeOnCompletion { saving = false }
+                        }
                     },
+                    enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Guardar ficha") }
+                ) { Text(if (saving) "A guardar…" else "Guardar ficha") }
             }
         }
     }

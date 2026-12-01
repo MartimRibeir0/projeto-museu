@@ -46,12 +46,15 @@ public static class MuseumSetup
     /// <summary>Objetos que bloqueiam o visitante: chãos, paredes e móveis (não tetos, luzes, rodapés, aros, quadros).</summary>
     static bool Solid(string n) =>
         n is "Lobby" or "Lobby_Walls" or "Corridor" or "Room" or "Twin_Desk" or "Lobby_Chair" or "Lobby_Plant_L" or "Lobby_Plant_R"
-        || n.EndsWith("_Door") || n.EndsWith("_Solid") || n.EndsWith("_EndWall") || n.EndsWith("_Bench");
+        || n.EndsWith("_Door") || n.EndsWith("_Solid") || n.EndsWith("_EndWall") || n.EndsWith("_Bench")
+        || n.Contains("_Plinth") || n.StartsWith("Lobby_Column");
 
-    static GameObject Module(string file, string name)
+    /// <summary>Módulo do Blender sem as molduras de exemplo, com colliders e só com as paredes da variante (drop).</summary>
+    static GameObject Module(string file, string name, params string[] drop)
     {
         var go = InstantiateModel(file, name);
         foreach (var t in Named(go.transform, "_Frame_")) Object.DestroyImmediate(t.gameObject);  // o MuseumBuilder põe as molduras
+        foreach (var suffix in drop) Object.DestroyImmediate(go.GetComponentsInChildren<Transform>(true).First(t => t.name.EndsWith(suffix)).gameObject);
         foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
             if (Solid(r.name)) r.gameObject.AddComponent<MeshCollider>();
         return go;
@@ -62,27 +65,33 @@ public static class MuseumSetup
     {
         Directory.CreateDirectory(Prefabs);
         Directory.CreateDirectory("Assets/Scenes");
-        foreach (var old in new[] { "MuseumShell", "CorridorModule", "Frame_Portrait", "Frame_Square" }) AssetDatabase.DeleteAsset($"{Prefabs}/{old}.prefab");
+        foreach (var old in new[] { "MuseumShell", "CorridorModule", "Frame_Portrait", "Frame_Square", "CorridorSegment", "GalleryRoom" })
+            AssetDatabase.DeleteAsset($"{Prefabs}/{old}.prefab");
+        // Luz em espaço linear (sombras e luz refletida realistas); o Android 9+ (minSdk da app) suporta-o.
+        PlayerSettings.colorSpace = ColorSpace.Linear;
+        KeepLightmapShaders();
 
         var frameGo = InstantiateModel("frame_landscape.fbx", "Frame_Landscape");
         frameGo.AddComponent<FrameInfo>();  // o BoxCollider (toque, T039) põe-o o MuseumBuilder, com a medida final
+        foreach (var t in frameGo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = FrameLayer;
         var frame = Save(frameGo, "Frame_Landscape");
-        var corridor = Save(Module("corridor_segment.fbx", "CorridorSegment"), "CorridorSegment");
-        var room = Save(Module("gallery_room.fbx", "GalleryRoom"), "GalleryRoom");
-        var lobby = Save(Module("lobby.fbx", "Lobby"), "Lobby");
+        var (corridors, rooms, lobby) = Bake();
 
         // ---------- cena ----------
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var root = (GameObject)PrefabUtility.InstantiatePrefab(lobby);  // na pose do Blender, como o exemplo
+        MuseumBuilder.ApplyLighting(root.transform);
         var builder = new GameObject("Museum").AddComponent<MuseumBuilder>();
-        builder.corridor = corridor;
-        builder.room = room;
+        builder.corridors = corridors;
+        builder.rooms = rooms;
         builder.frame = frame;
+        builder.textShader = Shader.Find("Museu/Text3D");
         builder.lobby = root.transform;
         builder.photoMaterial = Asset("M_Photo", "Unlit/Texture", Color.white);
         Measure(builder);
 
         SetupLighting();
+        RenderSettings.customReflectionTexture = root.GetComponentInChildren<ReflectionProbe>().customBakedTexture;  // fora dos probes
         var player = SetupPlayer(root, builder);
         builder.viewer = player.transform;
         Physics.SyncTransforms();
@@ -143,35 +152,213 @@ public static class MuseumSetup
         root.GetComponentsInChildren<Transform>(true).Where(t => t != root && t.name.Contains(part)).ToList();
 
     /// <summary>
-    /// Luz em tempo real: corredor e salas são instanciados em runtime, por isso não podem ter lightmap.
-    /// Ambiente trilight + 1 luz direcional sem sombras (barata no telemóvel); candeeiros são materiais emissivos.
+    /// Cena do museu: a luz das paredes, chão e móveis vem dos lightmaps de cada módulo (BakedLighting), por isso a
+    /// cena não coze nada. Só as molduras (instanciadas em runtime, camada FrameLayer) levam luz em tempo real: o
+    /// ambiente e uma luz suave de cima e da frente, como a dos projetores, sem sombras (barata no telemóvel).
     /// </summary>
     static void SetupLighting()
     {
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.62f, 0.62f, 0.64f);
-        RenderSettings.ambientEquatorColor = new Color(0.55f, 0.53f, 0.50f);
-        RenderSettings.ambientGroundColor = new Color(0.32f, 0.28f, 0.24f);
+        RenderSettings.ambientSkyColor = new Color(0.5f, 0.48f, 0.45f);
+        RenderSettings.ambientEquatorColor = new Color(0.42f, 0.38f, 0.33f);
+        RenderSettings.ambientGroundColor = new Color(0.2f, 0.16f, 0.12f);
         RenderSettings.skybox = null;
-        var sun = new GameObject("Light").AddComponent<Light>();
-        sun.type = LightType.Directional;
-        sun.transform.rotation = Quaternion.Euler(55f, 35f, 0f);  // inclinada: as paredes nas duas direções também recebem luz
-        sun.intensity = 0.55f;
-        sun.color = new Color(1f, 0.95f, 0.87f);
-        sun.shadows = LightShadows.None;
-        sun.lightmapBakeType = LightmapBakeType.Realtime;
+        RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+        foreach (var (name, rot) in new[] { ("FrameLight", Quaternion.Euler(50f, 30f, 0f)), ("FrameLight2", Quaternion.Euler(50f, 210f, 0f)) })
+        {
+            var l = new GameObject(name).AddComponent<Light>();
+            l.type = LightType.Directional;
+            l.transform.rotation = rot;  // duas, opostas: as molduras de todas as paredes recebem luz de frente
+            l.intensity = 0.45f;
+            l.color = new Color(1f, 0.9f, 0.78f);
+            l.shadows = LightShadows.None;
+            l.lightmapBakeType = LightmapBakeType.Realtime;
+            l.cullingMask = 1 << FrameLayer;
+        }
 
-        const string path = "Assets/Scenes/MuseumLighting.lighting";
+        var ls = LightingAsset("Assets/Scenes/MuseumLighting.lighting");
+        ls.bakedGI = false;
+        ls.realtimeGI = false;
+        Lightmapping.lightingSettings = ls;
+        Lightmapping.Clear();
+    }
+
+    const int FrameLayer = 6;
+    const string BakeDir = "Assets/Lighting";
+
+    static LightingSettings LightingAsset(string path)
+    {
         var ls = AssetDatabase.LoadAssetAtPath<LightingSettings>(path);
         if (ls == null)
         {
             ls = new LightingSettings();
             AssetDatabase.CreateAsset(ls, path);
         }
-        ls.bakedGI = false;
+        return ls;
+    }
+
+    /// <summary>
+    /// Os módulos são instanciados em runtime, por isso a luz não pode ser cozida na cena: coze-se cada variante
+    /// (8 de corredor, 2 de sala e a sala inicial) numa cena à parte, todas juntas, e guarda-se no prefab o lightmap de
+    /// cada renderer (BakedLighting) e um reflection probe cozido. Luzes: dos empties "light" do Blender (projetores
+    /// de cada quadro e esculturas, claraboias, luzes do teto do corredor). Sombras suaves, luz refletida e oclusão
+    /// de ambiente ficam no lightmap: no telemóvel custa só uma textura.
+    /// </summary>
+    static (GameObject[] corridors, GameObject[] rooms, GameObject lobby) Bake()
+    {
+        AssetDatabase.DeleteAsset(BakeDir);  // lightmaps e reflexos da cozedura anterior
+        Directory.CreateDirectory(BakeDir);
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var mods = new List<(GameObject go, string prefab)>();
+        for (int v = 0; v < 8; v++)  // índice igual a MuseumBuilder.corridors
+        {
+            bool l = (v & 1) != 0, r = (v & 2) != 0, end = (v & 4) != 0;
+            var drop = new List<string> { l ? "_Wall_L_Solid" : "_Wall_L_Door", r ? "_Wall_R_Solid" : "_Wall_R_Door" };
+            if (!end) drop.Add("_EndWall");
+            mods.Add((Module("corridor_segment.fbx", $"CorridorSegment_{v}", drop.ToArray()), $"CorridorSegment_{v}"));
+        }
+        mods.Add((Module("gallery_room.fbx", "GalleryRoom_0", "_FarWall_Door"), "GalleryRoom_0"));
+        mods.Add((Module("gallery_room.fbx", "GalleryRoom_1", "_FarWall_Solid"), "GalleryRoom_1"));
+        mods.Add((Module("lobby.fbx", "Lobby"), "Lobby"));
+
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.06f, 0.06f, 0.07f);  // o que entra pelas portas abertas
+        RenderSettings.skybox = null;
+        var probes = new List<ReflectionProbe>();
+        for (int k = 0; k < mods.Count; k++)
+        {
+            var go = mods[k].go;
+            if (go.name != "Lobby") go.transform.position = new Vector3(40f * (k + 1), 0f, 0f);  // longe uns dos outros
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.ContributeGI);
+                r.receiveGI = ReceiveGI.Lightmaps;
+            }
+            AddLights(go);
+            var probe = new GameObject("ReflectionProbe").AddComponent<ReflectionProbe>();
+            probe.transform.SetParent(go.transform, false);
+            probe.resolution = 128;
+            probe.boxProjection = true;
+            probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom;  // a cozedura não lhe mexe; ver abaixo
+            MuseumBuilder.ApplyLighting(go.transform);  // caixa à medida do módulo, centrada nele
+            var c = probe.transform.position;
+            probe.transform.position = new Vector3(c.x, Eye, c.z);  // fotografa à altura dos olhos; a caixa fica onde estava
+            probe.center = new Vector3(0f, c.y - Eye, 0f);
+            probes.Add(probe);
+        }
+
+        var ls = LightingAsset($"{BakeDir}/MuseumBake.lighting");
+        ls.bakedGI = true;
         ls.realtimeGI = false;
+        ls.lightmapper = LightingSettings.Lightmapper.ProgressiveGPU;
+        ls.directSampleCount = 32;
+        ls.indirectSampleCount = 256;
+        ls.environmentSampleCount = 64;
+        ls.maxBounces = 3;
+        ls.lightmapResolution = 16f;  // texels por metro
+        ls.lightmapPadding = 4;
+        ls.lightmapMaxSize = 2048;
+        ls.lightmapCompression = LightmapCompression.NormalQuality;
+        ls.directionalityMode = LightmapsMode.NonDirectional;
+        ls.ao = true;
+        ls.aoMaxDistance = 0.8f;
+        ls.aoExponentIndirect = 1f;
+        ls.aoExponentDirect = 0.4f;
+        ls.filteringMode = LightingSettings.FilterMode.Auto;
         Lightmapping.lightingSettings = ls;
+        EditorSceneManager.SaveScene(scene, $"{BakeDir}/MuseumBake.unity");
         Lightmapping.Clear();
+        if (!Lightmapping.Bake()) throw new System.Exception("cozedura da luz falhou");
+        var maps = LightmapSettings.lightmaps.Select(d => d.lightmapColor).ToArray();
+        if (maps.Length == 0) throw new System.Exception("cozedura sem lightmaps");
+
+        // Reflexos: fotografados por uma câmara depois dos lightmaps (a cozedura de probes do Unity, em batchmode,
+        // fotografava a cena ainda sem luz e saíam pretos). Mipmaps simples fazem de reflexo baço nas superfícies foscas.
+        var cam = new GameObject("ProbeCamera").AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = Color.black;
+        cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 30f;
+        for (int k = 0; k < probes.Count; k++)
+        {
+            cam.transform.position = probes[k].transform.position;
+            var cube = new Cubemap(128, TextureFormat.RGB24, true);
+            if (!cam.RenderToCubemap(cube)) throw new System.Exception($"reflexos de {mods[k].prefab}");
+            cube.Apply(true);
+            string path = $"{BakeDir}/Reflection_{mods[k].prefab}.cubemap";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(cube, path);
+            probes[k].customBakedTexture = cube;
+        }
+        Object.DestroyImmediate(cam.gameObject);
+
+        var saved = new Dictionary<string, GameObject>();
+        foreach (var (go, prefab) in mods)
+        {
+            var rs = go.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.lightmapIndex >= 0 && r.lightmapIndex < maps.Length).ToArray();
+            if (rs.Length == 0) throw new System.Exception($"{prefab} sem lightmap");
+            var baked = go.AddComponent<BakedLighting>();
+            baked.lightmaps = maps;
+            baked.renderers = rs;
+            baked.indices = rs.Select(r => r.lightmapIndex).ToArray();
+            baked.scaleOffsets = rs.Select(r => r.lightmapScaleOffset).ToArray();
+            foreach (var l in go.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l.gameObject);
+            go.transform.position = Vector3.zero;
+            saved[prefab] = Save(go, prefab);
+        }
+        Debug.Log($"[MuseumSetup] luz cozida: {mods.Count} módulos, {maps.Length} lightmaps de {maps[0].width} px");
+        return (Enumerable.Range(0, 8).Select(v => saved[$"CorridorSegment_{v}"]).ToArray(),
+                new[] { saved["GalleryRoom_0"], saved["GalleryRoom_1"] }, saved["Lobby"]);
+    }
+
+    /// <summary>Luzes da cozedura a partir dos empties "light" do Blender (BlenderProps.light).</summary>
+    static void AddLights(GameObject root)
+    {
+        foreach (var p in root.GetComponentsInChildren<BlenderProps>(true).Where(p => !string.IsNullOrEmpty(p.lamp)))
+        {
+            var l = new GameObject("BakeLight").AddComponent<Light>();
+            l.transform.SetParent(p.transform, false);
+            l.lightmapBakeType = LightmapBakeType.Baked;
+            l.shadows = LightShadows.Soft;
+            if (p.lamp == "spot")  // projetor de quadro/escultura: luz quente, apontada ao pai
+            {
+                l.type = LightType.Spot;
+                l.transform.rotation = Quaternion.LookRotation(p.transform.parent.position - p.transform.position);
+                l.spotAngle = 52f;
+                l.innerSpotAngle = 18f;
+                l.range = 6f;
+                l.intensity = 3.2f;
+                l.color = new Color(1f, 0.86f, 0.68f);
+                l.shadowRadius = 0.04f;
+            }
+            else if (p.lamp.StartsWith("area:"))  // claraboia / luz do teto: área virada para baixo, luz neutra
+            {
+                var wh = p.lamp.Substring(5).Split('x').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                l.type = LightType.Rectangle;
+                l.areaSize = new Vector2(wh[0], wh[1]);
+                var right = Vector3.ProjectOnPlane(p.transform.right, Vector3.up).normalized;
+                l.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.Cross(Vector3.down, right));
+                l.intensity = 2.2f;
+                l.range = 10f;
+                l.color = new Color(1f, 0.96f, 0.9f);
+            }
+            else throw new System.Exception($"{p.name}: luz desconhecida '{p.lamp}'");
+        }
+    }
+
+    /// <summary>
+    /// Sem isto o build tira dos shaders as variantes com lightmap: a cena do museu não tem luz cozida (os lightmaps
+    /// chegam com os prefabs em runtime), e o corte automático só olha para as cenas.
+    /// </summary>
+    static void KeepLightmapShaders()
+    {
+        var so = new SerializedObject(UnityEngine.Rendering.GraphicsSettings.GetGraphicsSettings());
+        so.FindProperty("m_LightmapStripping").intValue = 1;  // Custom
+        so.FindProperty("m_LightmapKeepPlain").boolValue = true;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        var tags = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+        tags.FindProperty("layers").GetArrayElementAtIndex(FrameLayer).stringValue = "Frames";
+        tags.ApplyModifiedPropertiesWithoutUndo();
     }
 
     static GameObject SetupPlayer(GameObject root, MuseumBuilder builder)
@@ -383,6 +570,7 @@ public static class MuseumSetup
         if (photos != expected) throw new System.Exception($"{photos} quadros com fotografia, esperados {expected}");
         CheckStreaming(builder);
         CheckFrameSizes();
+        CheckExhibitionJson();
         return photos;
     }
 
@@ -428,6 +616,24 @@ public static class MuseumSetup
                 var (_, _, fw, fh) = MuseumBuilder.FrameSize(w, h);
                 if (fw > 1.4001f || fh > 1.3001f || fw < 0.1f || fh < 0.1f) throw new System.Exception($"moldura {w}x{h}: {fw}x{fh} m");
             }
+    }
+
+    /// <summary>JSON da API (contrato v1) para coleção: ordem por position, fotografias fora da lista ignoradas, ficha montada.</summary>
+    static void CheckExhibitionJson()
+    {
+        const string ex = "{\"id\":\"e1\",\"name\":\"Férias\",\"description\":null,\"photos\":[" +
+                          "{\"photoId\":\"p2\",\"position\":1},{\"photoId\":\"p1\",\"position\":0},{\"photoId\":\"px\",\"position\":2}]}";
+        const string photos = "[{\"id\":\"p1\",\"title\":\"Praia\",\"description\":\"Na Nazaré\",\"memory\":null," +
+                              "\"labels\":[{\"name\":\"Mar\",\"confirmed\":true},{\"name\":\"IA\",\"confirmed\":false}]}," +
+                              "{\"id\":\"p2\",\"title\":\"\",\"description\":null,\"memory\":null,\"labels\":[]}]";
+        var c = ExhibitionApi.ToColl("http://x/api/v1/", ex, photos);
+        void Is(bool ok, string what) { if (!ok) throw new System.Exception($"ExhibitionApi: {what}"); }
+        Is(c != null && c.title == "Férias", "título");
+        Is(c.files.SequenceEqual(new[] { "p1", "p2" }), "ordem/filtro " + string.Join(",", c.files));
+        Is(c.urls[0] == "http://x/api/v1/photos/p1/file", "url " + c.urls[0]);
+        Is(c.titles[0] == "Praia" && c.titles[1] == null, "títulos");
+        Is(c.texts[0] == "Na Nazaré\n\nMar" && c.texts[1] == null, "texto " + c.texts[0]);
+        Is(ExhibitionApi.ToColl("http://x", "{\"id\":\"e\",\"name\":\"V\",\"photos\":[]}", "[]") == null, "vazia");
     }
 
     /// <summary>

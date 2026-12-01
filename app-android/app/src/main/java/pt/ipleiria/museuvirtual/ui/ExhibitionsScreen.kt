@@ -58,20 +58,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ipleiria.museuvirtual.BuildConfig
 
 /**
  * Abre o museu 3D do Unity em ecrã inteiro; "Voltar" no Unity fecha-o e regressa aqui (T014).
  * vr = true arranca já em modo RV para óculos tipo Cardboard (lido em VrMode.cs).
  * remoteToken: o do link do telemóvel-comando, para o link partilhado aqui servir sempre (RemotePad.cs).
- * collections: ids das coleções escolhidas (pastas em assets/colecoes), pela ordem em que o museu as monta.
+ * rooms: chaves das salas escolhidas ("api:<id>" = exposição do backend, "asset:<id>" = coleção do APK).
+ * O Unity recebe só ids e o apiBaseUrl (contrato v1 §5): monta primeiro as exposições, pela ordem dada, depois as do APK.
  */
-fun openMuseum3D(context: Context, collections: List<String>, vr: Boolean = false) {
+fun openMuseum3D(context: Context, rooms: List<String>, vr: Boolean = false) {
+    fun ids(prefix: String) = rooms.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.toTypedArray()
     // Por nome: a app compila sem o módulo do Unity (ver settings.gradle.kts).
     context.startActivity(
         Intent().setClassName(context, "com.unity3d.player.UnityPlayerGameActivity")
             .putExtra("vr", vr)
-            .putExtra("collections", collections.toTypedArray())
+            .putExtra("collections", ids("asset:"))
+            .putExtra("exhibitions", ids("api:"))
+            .putExtra("apiBaseUrl", AppGraph.server.apiBase)
             .putExtra("remoteToken", RemoteLink.token(context))
     )
 }
@@ -84,8 +89,11 @@ fun shareRemoteLink(context: Context, url: String) {
     context.startActivity(Intent.createChooser(send, "Enviar link do comando"))
 }
 
+/** Sala que se pode pôr no museu: exposição do backend ou coleção do APK. cover = URL ou caminho nos assets. */
+private data class Room(val key: String, val title: String, val count: Int, val cover: String?)
+
 @Composable
-fun ExhibitionsScreen() {
+fun ExhibitionsScreen(vm: PhotosViewModel) {
     val context = LocalContext.current
     // Android 17+: pedir "rede local" antes de abrir o museu/partilhar, senão o comando nunca liga.
     // O museu abre na mesma se a pessoa recusar (só o telemóvel-comando deixa de funcionar).
@@ -104,10 +112,15 @@ fun ExhibitionsScreen() {
     }
     var link by remember { mutableStateOf(RemoteLink.url(context)) }
     var hotspot by remember { mutableStateOf(RemoteLink.isHotspotHost()) }
-    val collections = remember { loadCollections(context.assets) }
+    val bundled = remember { loadCollections(context.assets) }
+    val exhibitions by vm.exhibitions.collectAsStateWithLifecycle()
+    val photos by vm.photos.collectAsStateWithLifecycle()
+    val thumbs = photos.associate { it.id to it.uri }
+    val collections = exhibitions.filter { it.photoIds.isNotEmpty() }.map { Room("api:${it.id}", it.name, it.photoIds.size, thumbs[it.photoIds.first()]) } +
+        bundled.map { Room("asset:${it.id}", it.title, it.photos.size, it.photos.firstOrNull()) }
     var chosen by rememberSaveable { mutableStateOf(ArrayList<String>()) }  // ArrayList: guarda-se no Bundle
-    val selected = collections.map { it.id }.filter { it in chosen }
-    val photoCount = collections.filter { it.id in chosen }.sumOf { it.photos.size }
+    val selected = collections.map { it.key }.filter { it in chosen }
+    val photoCount = collections.filter { it.key in chosen }.sumOf { it.count }
     val canOpen = BuildConfig.HAS_UNITY && selected.isNotEmpty()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
@@ -128,17 +141,22 @@ fun ExhibitionsScreen() {
             Text("Coleções", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (collections.isNotEmpty()) {
                 val all = selected.size == collections.size
-                TextButton(onClick = { chosen = if (all) ArrayList() else ArrayList(collections.map { it.id }) }) {
+                TextButton(onClick = { chosen = if (all) ArrayList() else ArrayList(collections.map { it.key }) }) {
                     Text(if (all) "Limpar" else "Selecionar todas")
                 }
             }
         }
         if (collections.isEmpty()) Text("Sem coleções na app.", color = MaterialTheme.colorScheme.error)
+        if (exhibitions.none { it.photoIds.isNotEmpty() }) Text(
+            "As tuas exposições aparecem aqui quando tiverem fotografias (na ficha de cada fotografia, escolhe a exposição).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         collections.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { c ->
-                    CollectionCard(c, checked = c.id in chosen, Modifier.weight(1f)) { on ->
-                        chosen = ArrayList(if (on) chosen + c.id else chosen - c.id)
+                    CollectionCard(c, checked = c.key in chosen, Modifier.weight(1f)) { on ->
+                        chosen = ArrayList(if (on) chosen + c.key else chosen - c.key)
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -170,6 +188,8 @@ fun ExhibitionsScreen() {
                 ) { Text("Visitar em RV (óculos Cardboard)") }
             }
         }
+
+        ServerCard(onSaved = { vm.refresh() })
 
         // ---- comandos ----
         OutlinedCard {
@@ -236,12 +256,13 @@ private fun HelpLine(label: String, text: String) {
     }
 }
 
-/** Cartão da coleção: capa (1.ª fotografia), nome e n.º de fotografias; tocar marca/desmarca. */
+/** Cartão da sala: capa (1.ª fotografia), nome e n.º de fotografias; tocar marca/desmarca. */
 @Composable
-private fun CollectionCard(c: Collection, checked: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+private fun CollectionCard(c: Room, checked: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
     val assets = LocalContext.current.assets
-    val thumb by produceState<ImageBitmap?>(null, c.id) {
-        value = c.photos.firstOrNull()?.let { withContext(Dispatchers.IO) { loadThumbnail(assets, it, 400) } }
+    val fromApi = c.cover?.startsWith("http") == true
+    val thumb by produceState<ImageBitmap?>(null, c.cover) {
+        value = c.cover?.takeIf { !fromApi }?.let { withContext(Dispatchers.IO) { loadThumbnail(assets, it, 400) } }
     }
     val colors = MaterialTheme.colorScheme
     OutlinedCard(
@@ -249,6 +270,7 @@ private fun CollectionCard(c: Collection, checked: Boolean, modifier: Modifier, 
         border = if (checked) BorderStroke(2.dp, colors.primary) else CardDefaults.outlinedCardBorder(),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(colors.surfaceVariant)) {
+            if (fromApi) UriImage(c.cover!!, Modifier.fillMaxSize())
             thumb?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             if (checked) {
                 Icon(
@@ -260,7 +282,7 @@ private fun CollectionCard(c: Collection, checked: Boolean, modifier: Modifier, 
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${c.photos.size} fotografias", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text((if (c.key.startsWith("api:")) "Exposição · " else "") + "${c.count} fotografias", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }

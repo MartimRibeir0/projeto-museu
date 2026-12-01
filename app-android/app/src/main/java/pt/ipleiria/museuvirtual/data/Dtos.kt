@@ -71,9 +71,10 @@ data class PredictionDto(val labels: List<LabelDto>, val modelVersion: String)
 fun LabelDto.toDomain() = Label(name, fromAi = source == "ai", score = score, confirmed = confirmed || source == "human")
 fun Label.toDto() = LabelDto(name, score, if (fromAi) "ai" else "human", confirmed = confirmed)
 
-fun PhotoDto.toDomain() = Photo(
-    id, fileUrl, width, height, title.orEmpty(), description.orEmpty(), memory.orEmpty(),
-    labels.map { it.toDomain() }, exhibitionIds,
+/** absolute: caminho da API ("/api/v1/photos/..") -> URL completo do servidor. */
+fun PhotoDto.toDomain(absolute: (String) -> String = { it }) = Photo(
+    id, absolute(thumbnailUrl), width, height, title.orEmpty(), description.orEmpty(), memory.orEmpty(),
+    labels.map { it.toDomain() }, exhibitionIds, fileUri = absolute(fileUrl),
 )
 
 fun ExhibitionDto.toDomain() = Exhibition(id, name, description.orEmpty(), photos.sortedBy { it.position }.map { it.photoId })

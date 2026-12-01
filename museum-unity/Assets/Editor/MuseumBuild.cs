@@ -25,6 +25,8 @@ public static class MuseumBuild
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.Android.forceSDCardPermission = false;
         PlayerSettings.Android.forceInternetPermission = true;  // servidor do telemóvel-comando (RemotePad)
+        // shortcut: HTTP sem TLS para o backend na rede local (ExhibitionApi); passar a HTTPS com o servidor real (T075).
+        PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
     }
 
     [MenuItem("Museu/3. Build APK de teste")]

@@ -22,7 +22,11 @@ A cena gravada é um exemplo com 3 coleções de 14, 6 e 23 quadros (`EXAMPLE`):
 | `export/corridor_segment.fbx` | Segmento de corredor com **todas** as variantes: `Corridor_Wall_{L,R}_{Door,Solid}` e `Corridor_EndWall`; o Unity apaga as que não usa |
 | `export/gallery_room.fbx` | Sala de coleção com `Room_FarWall_{Door,Solid}` (idem) e 10 slots vazios |
 | `export/frame_landscape.fbx` | Moldura-molde (fotografia 1,2×0,9 m no filho `Photo_*`, UV 0..1); o Unity estica-a à medida de cada fotografia |
-| `export/textures/T_Wall.png`, `T_FloorWood.png` | Texturas 256×256 geradas pelo script (1 textura = 1 m, repetem sem costura) |
+| `export/textures/T_*.png` | Texturas 512×512 geradas pelo script (1 textura = 1 m, repetem sem costura): estuque, parquet em espinha, mármore em xadrez e mármore liso; `*_N.png` são os normal maps |
+
+Detalhe: rodapés altos, cornijas, lambrim com almofadas (sala inicial e corredor), aros de porta com contraguarnição, pórtico e colunas na sala inicial, pilastras e vigas no corredor, claraboias, calhas com um projetor por quadro, esculturas em plintos, bancos estofados, molduras com passe-partout e filete dourado. Cada sala tem uma parede de entrada fina própria (`*_Entrance`), para ter a cor e a luz da sala.
+
+Luzes: empties com a propriedade `light` — `spot` (aponta para a posição do pai: o slot do quadro ou o alvo da escultura/letreiro) ou `area:LxC` (virada para baixo). O Unity cria-as e coze a luz de cada módulo (`MuseumSetup.Bake`). O aspeto final dos materiais (brilho, metal, normal maps) está em `museum-unity/Assets/Editor/MuseumModelPostprocessor.cs`, pelo nome do material.
 
 Renders: `docs/blender/planta.jpg` (planta, corte a 2,6 m), `blockout.jpg` (onde se nasce), `secretaria.jpg` e `sala.jpg` (1.ª sala de coleção).
 

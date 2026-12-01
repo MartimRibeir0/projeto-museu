@@ -13,6 +13,7 @@ data class Photo(
     val memory: String,
     val labels: List<Label>,
     val exhibitionIds: List<String>,
+    val fileUri: String = uri,  // original (a ficha mostra-o maior); uri é a miniatura
 ) {
     val hasCard get() = title.isNotBlank()  // ficha preenchida (o título é obrigatório)
 }
