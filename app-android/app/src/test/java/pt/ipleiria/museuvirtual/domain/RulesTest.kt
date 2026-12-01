@@ -49,4 +49,22 @@ class RulesTest {
         assertEquals(listOf(b), repo.photos.value.map { it.id })
         assertEquals(emptyList<String>(), repo.exhibitions.value.first { it.id == "ex-familia" }.photoIds)
     }
+
+    @Test
+    fun criarExposicaoMantemPredefinidasESemDuplicados() = runBlocking {
+        val repo = FakePhotoRepository()
+        assertEquals(listOf("Férias", "Família"), repo.exhibitions.value.map { it.name })
+
+        val nova = repo.createExhibition("  Viagem 2026  ")
+        assertEquals("Viagem 2026", nova.name)
+        assertEquals(listOf("Férias", "Família", "Viagem 2026"), repo.exhibitions.value.map { it.name })
+
+        val existente = repo.createExhibition("férias")
+        assertEquals("ex-ferias", existente.id)
+        assertEquals(3, repo.exhibitions.value.size)
+
+        val (photoId) = repo.add(listOf(PickedPhoto("content://c", 4, 3)))
+        repo.saveCard(photoId, " Porto ", "", "", emptyList(), listOf(nova.id))
+        assertEquals(listOf(photoId), repo.exhibitions.value.first { it.id == nova.id }.photoIds)
+    }
 }

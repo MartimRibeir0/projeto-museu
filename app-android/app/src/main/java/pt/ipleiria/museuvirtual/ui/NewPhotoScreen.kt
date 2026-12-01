@@ -37,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -50,6 +49,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,15 +83,24 @@ fun decodeUri(context: Context, uri: Uri, maxPx: Int): Triple<ImageBitmap, Int, 
     null
 }
 
-/** Miniatura de um Uri (content:// ou ficheiro), carregada fora da thread da UI. */
+/** Miniatura ou imagem (`content://`, `file://` ou `http(s)://`) com cache em memória e disco via Coil (T047). */
 @Composable
 fun UriImage(uri: String, modifier: Modifier = Modifier, maxPx: Int = THUMB_MAX_PX, contentScale: ContentScale = ContentScale.Crop) {
     val context = LocalContext.current
-    val img by produceState<ImageBitmap?>(null, uri) {
-        value = withContext(Dispatchers.IO) { decodeUri(context, Uri.parse(uri), maxPx)?.first }
+    val request = remember(context, uri, maxPx) {
+        ImageRequest.Builder(context)
+            .data(uri)
+            .size(maxPx, maxPx)
+            .build()
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-        img?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = contentScale) }
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            imageLoader = AppGraph.imageLoader(context),
+            modifier = Modifier.fillMaxSize(),
+            contentScale = contentScale,
+        )
     }
 }
 

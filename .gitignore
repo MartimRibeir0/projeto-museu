@@ -36,3 +36,7 @@ museum-unity/.utmp/
 .DS_Store
 Thumbs.db
 ~$*
+
+# Graphify
+graphify-out/
+.graphify_*

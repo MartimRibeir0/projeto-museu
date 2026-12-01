@@ -75,6 +75,7 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
     var description by rememberSaveable(id) { mutableStateOf(photo.description) }
     var memory by rememberSaveable(id) { mutableStateOf(photo.memory) }
     var newLabel by rememberSaveable(id) { mutableStateOf("") }
+    var newExhibition by rememberSaveable(id) { mutableStateOf("") }
     val labels = remember(id) { mutableStateListOf(*photo.labels.toTypedArray()) }
     val chosenEx = remember(id) { mutableStateListOf(*photo.exhibitionIds.toTypedArray()) }
     var errors by remember(id) { mutableStateOf(emptyMap<String, String>()) }
@@ -84,6 +85,15 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
         val n = name.trim()
         if (n.isNotEmpty() && labels.none { it.name.equals(n, ignoreCase = true) }) labels += Label(n)
         newLabel = ""
+    }
+
+    fun addExhibition() {
+        val n = newExhibition.trim()
+        if (n.isEmpty()) return
+        newExhibition = ""
+        vm.createExhibition(n) { exId ->
+            if (exId !in chosenEx) chosenEx += exId
+        }
     }
 
     // Insets a zero: a barra de estado e a de navegação já vêm tratadas pelo Scaffold de MuseuApp.
@@ -151,7 +161,7 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
             errors["labels"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
             Text("Exposições", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (exhibitions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 exhibitions.forEach { e ->
                     val on = e.id in chosenEx
                     FilterChip(
@@ -161,6 +171,15 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
                         leadingIcon = if (on) ({ Icon(Icons.Filled.Check, null, Modifier.size(18.dp)) }) else null,
                     )
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    newExhibition, { newExhibition = it.take(CardRules.EXHIBITION_MAX) }, Modifier.weight(1f),
+                    label = { Text("Nova exposição") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { addExhibition() }),
+                )
+                IconButton(onClick = { addExhibition() }, enabled = newExhibition.isNotBlank()) { Icon(Icons.Filled.Add, "Criar exposição") }
             }
 
             Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {

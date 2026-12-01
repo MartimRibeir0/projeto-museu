@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import pt.ipleiria.museuvirtual.domain.Photo
 /** Coleção pessoal (T042): grelha de fichas, com estados a carregar / erro / vazio. */
 @Composable
 fun CollectionScreen(vm: PhotosViewModel, onOpen: (String) -> Unit, onAdd: () -> Unit) {
+    LaunchedEffect(Unit) { vm.refresh() }
     val state by vm.collection.collectAsStateWithLifecycle()
     when (val s = state) {
         UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -68,7 +70,7 @@ fun CollectionScreen(vm: PhotosViewModel, onOpen: (String) -> Unit, onAdd: () ->
 @Composable
 private fun PhotoCard(p: Photo, onClick: () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        UriImage(p.uri, Modifier.fillMaxWidth().aspectRatio(1f))
+        UriImage(p.thumbnailUri, Modifier.fillMaxWidth().aspectRatio(1f))
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             if (p.hasCard) {
                 Text(p.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

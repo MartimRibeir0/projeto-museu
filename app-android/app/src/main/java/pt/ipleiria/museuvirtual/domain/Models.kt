@@ -13,6 +13,7 @@ data class Photo(
     val memory: String,
     val labels: List<Label>,
     val exhibitionIds: List<String>,
+    val thumbnailUri: String = uri,  // miniatura da API (ou o próprio uri para fotografias locais)
 ) {
     val hasCard get() = title.isNotBlank()  // ficha preenchida (o título é obrigatório)
 }
@@ -24,6 +25,7 @@ object CardRules {
     const val TITLE_MAX = 200
     const val LABEL_MAX = 50
     const val LABELS_MAX = 10
+    const val EXHIBITION_MAX = 100
 
     fun validate(title: String, labels: List<Label>): Map<String, String> = buildMap {
         when {
