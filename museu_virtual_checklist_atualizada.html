@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Museu Virtual Pessoal — Checklist</title>
+  <style>
+    :root { --bg:#f8f9fa; --card:#fff; --text:#1f2937; --muted:#6b7280; --border:#e5e7eb; --accent:#2563eb; --ok:#16a34a; }
+    * { box-sizing:border-box; }
+    body { font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); max-width:960px; margin:0 auto; padding:1.5rem 1rem 3rem; line-height:1.5; }
+    header { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1rem; }
+    h1 { margin:0 0 .5rem; font-size:1.5rem; }
+    h2 { margin:1.5rem 0 .75rem; font-size:1.2rem; border-bottom:2px solid var(--border); padding-bottom:.35rem; }
+    h3 { margin:1rem 0 .4rem; font-size:1rem; color:var(--accent); }
+    p.meta { margin:.25rem 0; color:var(--muted); font-size:.9rem; }
+    blockquote { margin:.5rem 0 0; padding:.4rem .75rem; border-left:3px solid var(--accent); background:#eff6ff; font-size:.9rem; border-radius:0 6px 6px 0; }
+    .toolbar { position:sticky; top:0; z-index:10; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:.75rem 1rem; margin-bottom:1rem; display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; box-shadow:0 2px 6px rgba(0,0,0,.04); }
+    .toolbar input[type="search"] { flex:1 1 200px; padding:.4rem .65rem; border:1px solid var(--border); border-radius:6px; font-size:.9rem; }
+    .toolbar select, .toolbar button { padding:.4rem .65rem; border:1px solid var(--border); border-radius:6px; background:#fff; font-size:.85rem; cursor:pointer; }
+    .toolbar button:hover { background:#f3f4f6; }
+    .stats { font-size:.85rem; font-weight:600; color:var(--text); margin-left:auto; display:flex; align-items:center; gap:.5rem; }
+    progress { width:110px; height:10px; }
+    details.log { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:.75rem 1rem; margin-bottom:1rem; }
+    details.log > summary { font-weight:600; cursor:pointer; }
+    ul.log-list { margin:.35rem 0 .75rem 1.25rem; padding:0; font-size:.9rem; }
+    .task { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:.75rem 1rem; margin-bottom:.6rem; }
+    .task.done { background:#f0fdf4; border-color:#bbf7d0; }
+    .task.done .task-title { text-decoration:line-through; color:var(--muted); }
+    .task-head { display:flex; align-items:flex-start; gap:.6rem; cursor:pointer; font-size:.95rem; }
+    .task-head input[type="checkbox"] { margin-top:.25rem; width:1.05rem; height:1.05rem; accent-color:var(--ok); cursor:pointer; flex-shrink:0; }
+    .badge { display:inline-block; font-size:.72rem; font-weight:700; padding:.1rem .4rem; border-radius:4px; vertical-align:middle; margin-right:.25rem; }
+    .b-P0 { background:#fee2e2; color:#991b1b; }
+    .b-P1 { background:#fef3c7; color:#92400e; }
+    .b-P2 { background:#e0e7ff; color:#3730a3; }
+    .b-area { background:#f3f4f6; color:#374151; font-weight:600; }
+    .sub { margin:.45rem 0 0 1.65rem; padding:0; list-style:disc; font-size:.86rem; color:#374151; }
+    .sub li { margin-bottom:.2rem; }
+    code { background:#f1f5f9; padding:.1rem .3rem; border-radius:4px; font-size:.83em; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Museu Virtual Pessoal — Checklist (atualizada)</h1>
+  <p class="meta">Exportado em 18/11/2026, 16:10:33. Conclu&#237;das: 51/154. &#218;ltima atualiza&#231;&#227;o: 02/12/2026.</p>
+  <p class="meta">PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL</p>
+  <blockquote>Prioridade P0 = bloqueante; P1 = importante; P2 = extra.</blockquote>
+</header><div class="toolbar"><input type="search" id="q" placeholder="Pesquisar código, texto, área..."><select id="fStatus"><option value="all">Todos os estados</option><option value="todo">Por fazer</option><option value="done">Concluídas</option></select>
+<select id="fArea"><option value="all">Todas as áreas</option><option value="AAP">AAP</option><option value="DDM">DDM</option><option value="Geral">Geral</option><option value="Integração">Integração</option><option value="RVA">RVA</option><option value="TEI">TEI</option><option value="Testes">Testes</option></select>
+<select id="fPrio"><option value="all">Todas prioridades</option><option value="P0">P0</option><option value="P1">P1</option><option value="P2">P2</option></select><button type="button" id="resetBtn" title="Repor estado original do Markdown">Repor</button><div class="stats"><span id="countTxt">0/0</span><progress id="prog" value="0" max="100"></progress></div></div>
+<details class="log">
+  <summary>Registo de progresso</summary>
+  <h3>2026-12-02</h3>
+  <ul class="log-list">
+    <li><strong>Feito:</strong> T016 (mapa de navega&#231;&#227;o completo em <code>docs/android-navigation-map.md</code> e em <code>MuseuApp.kt</code> + <code>NavigationMapScreens.kt</code> com os 8 ecr&#227;s: In&#237;cio, Cole&#231;&#227;o, Nova Fotografia, Editar Ficha, Exposi&#231;&#245;es, Museu, Controlo e Defini&#231;&#245;es, todos naveg&#225;veis com dados fict&#237;cios e estados <code>Loading</code>/<code>Error</code>/<code>Empty</code>/<code>Content</code>; <code>testDebugUnitTest</code> e <code>assembleDebug</code> a passar).</li>
+  </ul>
+  <h3>2026-12-01</h3>
+  <ul class="log-list">
+    <li><strong>Feito:</strong> T046, T047 (cliente HTTP/HTTPS Retrofit + OkHttp com cache HTTP em disco, Coil 2.7 com cache de miniaturas em mem&#243;ria/disco e cache local simples em JSON para fichas/exposi&#231;&#245;es com TTL de 60s; <code>testDebugUnitTest</code> a passar).</li>
+    <li><strong>Atalho resolvido:</strong> cole&#231;&#227;o, fichas e exposi&#231;&#245;es na app Android j&#225; persistem localmente entre rein&#237;cios (<code>LocalCollectionCache</code> + <code>CachedPhotoRepository</code>) e as miniaturas usam <code>thumbnailUri</code> com cache sem repetir downloads.</li>
+  </ul>
+  <h3>2026-11-27</h3>
+  <ul class="log-list">
+    <li><strong>Feito:</strong> T038, T039 (testados no Samsung A55), T041, T042, T043, T044, T045 (app Android: navega&#231;&#227;o, cole&#231;&#227;o, sele&#231;&#227;o m&#250;ltipla, ficha e camada de dados com dados fict&#237;cios; testado no emulador Pixel_8, 9 testes unit&#225;rios a passar).</li>
+    <li><strong>Unity:</strong> toque com dois dedos (andar + olhar ao mesmo tempo, T038) e molduras de formato fixo (T039). APK com tudo em <code>MuseuVirtual.apk</code>.</li>
+    <li><strong>App:</strong> ecr&#227; &quot;Museu 3D&quot; com cart&#245;es de cole&#231;&#227;o, &quot;Selecionar todas&quot;, resumo de salas/fotografias e ajuda dos comandos.</li>
+    <li><strong>Atalho:</strong> dados da app s&#243; em mem&#243;ria (perdem-se ao fechar) at&#233; haver cliente HTTP e cache (T046/T047).</li>
+  </ul>
+  <h3>2026-11-26</h3>
+  <ul class="log-list">
+    <li><strong>Feito:</strong> T024, T025, T026, T027, T028, T029, T030, T031, T032, T033, T034, T035 (parte Blender toda feita; import no Unity e FPS no Android ficam em T036/T038).</li>
+    <li><strong>Feito (Unity):</strong> T010, T012, T014, T036, T037. <strong>Em curso:</strong> T038 (navega&#231;&#227;o touch e bot&#227;o &quot;Voltar&quot; a funcionar no emulador; falta telem&#243;vel real e abrir quadro).</li>
+    <li><strong>RV (em curso, falta testar em telem&#243;vel real):</strong> T039, T122, T123. Cardboard (ecr&#227; dividido + girosc&#243;pio), comando Xbox (Input System) e outro telem&#243;vel como comando pela rede Wi-Fi (link com token, p&#225;gina no browser). Renders em <code>docs/unity/rv.png</code> e <code>docs/unity/quadro.png</code>.</li>
+    <li><strong>Unity na app:</strong> separador &quot;Exposi&#231;&#245;es&quot; → &quot;Visitar museu 3D&quot; abre o Unity (processo <code>:unity</code>); &quot;Voltar&quot; ou recuar do Android regressa &#224; app. Exportar primeiro do Unity (menu &quot;Museu → 4&quot;); sem export a app compila sem 3D.</li>
+    <li><strong>Android (Unity):</strong> <code>MuseumBuild.Apk</code> gera <code>museum-unity/Builds/museu3d.apk</code> (IL2CPP, ARM64 + x86_64, development); instalado e aberto no emulador Pixel_8 sem erros do Unity no logcat.</li>
+    <li><strong>Unity:</strong> projeto em <code>museum-unity/</code>, gerado a partir do Blender por <code>Assets/Editor/MuseumSetup.cs</code> (menu &quot;Museu&quot; ou <code>-executeMethod MuseumSetup.RunAll</code>). Renders em <code>docs/unity/</code>.</li>
+    <li><strong>Corre&#231;&#227;o:</strong> o export FBX com <code>bake_space_transform</code> deitava as fotografias e rodava as molduras dos slots; desligado. No Unity usar &quot;Bake Axis Conversion&quot;.</li>
+    <li><strong>Telem&#243;vel real (Samsung A55, Android 17):</strong> app com o museu instalada e a correr; navega&#231;&#227;o a funcionar (velocidade subida para 3 m/s, 2,2 m/s em RV). Comando por outro telem&#243;vel: servidor do museu confirmado pela rede Wi-Fi (POST do comando → 204). Causa do link que n&#227;o abria: <strong>permiss&#227;o nova do Android 17 <code>ACCESS_LOCAL_NETWORK</code></strong> (sem ela o sistema corta a rede local &#224; app); agora pedida na app. Tamb&#233;m mudada a porta 8765 → 47615 (colidia com <code>adb reverse</code>).</li>
+    <li><strong>Blender:</strong> controlado pelo addon &quot;MCP for Blender&quot; (porta 9876, s&#243; localhost). O museu &#233; gerado por <code>blender/build_museum.py</code> (enviado com <code>blender/send_to_blender.py</code>), por isso qualquer elemento da equipa o pode refazer. <code>.blend</code> e <code>.fbx</code> v&#227;o para o Git LFS.</li>
+  </ul>
+  <h3>2026-11-25</h3>
+  <ul class="log-list">
+    <li><strong>Feito:</strong> T015, T022, T052, T055, T099.</li>
+    <li><strong>Em curso:</strong> T013, T056, T107 (ver nota em cada tarefa).</li>
+    <li><strong>Android:</strong> projeto base em <code>app-android/</code> testado no emulador Pixel_8 (Android Studio j&#225; instalado).</li>
+    <li><strong>Blender:</strong> instalado pela Microsoft Store (5.3), mas o <code>blender.exe</code> n&#227;o pode ser chamado por scripts (&quot;Access is denied&quot;). Para automatizar T024+ &#233; preciso ativar o alias <code>blender.exe</code> em Defini&#231;&#245;es → Aplica&#231;&#245;es → Defini&#231;&#245;es avan&#231;adas → Aliases de execu&#231;&#227;o, ou instalar a vers&#227;o .zip/.msi de blender.org.</li>
+    <li><strong>Verificado com Docker:</strong> <code>docker compose up --build</code> (PostgreSQL 16 + Mosquitto 2 + backend) + <code>iot/simulator.py</code>: leituras e estado chegam &#224; API, comando &#224; luz passa <code>sent → confirmed</code> com o ack do simulador; migra&#231;&#227;o <code>downgrade base → upgrade head</code> em PostgreSQL.</li>
+    <li><strong>Atalho resolvido:</strong> comandos j&#225; s&#227;o publicados no MQTT (<code>backend/app/mqtt.py</code>).</li>
+  </ul>
+  <h3>2026-11-18</h3>
+  <ul class="log-list">
+    <li><strong>Feito:</strong> T005, T006, T051, T053, T054.</li>
+    <li><strong>Em curso:</strong> T004, T019, T022, T052, T055, T056, T057 (ver nota em cada tarefa).</li>
+    <li><strong>Adiantado (parcial, fora do sprint):</strong> idempot&#234;ncia por <code>commandId</code> na API e deduplica&#231;&#227;o/expira&#231;&#227;o no simulador (T108).</li>
+    <li><strong>Bloqueado neste PC:</strong> Unity e Blender n&#227;o est&#227;o instalados (T010–T012, T024+); Docker Desktop desligado (T022, T055, T056 sem teste com broker/PostgreSQL).</li>
+    <li><strong>Atalhos a resolver:</strong> utilizador de demonstra&#231;&#227;o fixo sem autentica&#231;&#227;o (<code>backend/app/deps.py</code>, resolver em T076); comandos ficam em <code>requested</code> sem publicar no MQTT (T099/T107).</li>
+  </ul>
+</details>
+<section class="sprint">
+  <h2>S1 — Funda&#231;&#227;o e decis&#245;es cr&#237;ticas (16–22 nov.)</h2>
+  <div class="task" data-id="T001" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T001</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Confirmar enunciados e entregas das quatro UCs</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Obter formatos, rubricas, relat&#243;rios, demonstra&#231;&#245;es, software permitido e hora efetiva da submiss&#227;o de 05/01; registar diverg&#234;ncias entre UCs.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Quadro de requisitos de entrega validado pela equipa.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T002" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T002</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Fechar o MVP e os limites</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Definir caminho foto→IA→edi&#231;&#227;o→exposi&#231;&#227;o→museu e zona f&#237;sica m&#237;nima; marcar &#225;udio, colabora&#231;&#227;o e pesquisa sem&#226;ntica como extras.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Lista de obrigat&#243;rios e extras aprovada.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T003" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T003</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Atribuir respons&#225;veis e tarefas partilhadas</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Distribuir Android/IA, Blender/Unity e backend/IoT, com todos respons&#225;veis por contratos, integra&#231;&#227;o e avalia&#231;&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Nome de respons&#225;vel por frente e rotina de revis&#227;o.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T004" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T004</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Criar reposit&#243;rio e conven&#231;&#245;es</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar app-android/, museum-unity/, blender/, backend/, ml/, iot/, docs/, tests/; configurar .gitignore, README e branches.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Reposit&#243;rio clonado pelos tr&#234;s elementos.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Em curso (2026-11-18):</strong> Pastas <code>app-android/</code>, <code>museum-unity/</code>, <code>blender/</code>, <code>backend/</code>, <code>ml/</code>, <code>iot/</code>, <code>docs/</code>, <code>tests/</code>, <code>.gitignore</code>, <code>README.md</code>; reposit&#243;rio p&#250;blico em GitHub. <strong>Falta:</strong> branches/conven&#231;&#245;es de commits e clone pelos tr&#234;s elementos.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T005" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T005</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Fixar arquitetura m&#237;nima e IDs</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Desenhar diagrama: Android/Unity ↔ HTTPS API ↔ BD/imagens/IA; backend ↔ MQTT ↔ m&#243;dulo IoT; definir IDs UUID para fotografia, exposi&#231;&#227;o, quadro, moldura e comando.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Diagrama e ficheiro contracts/v1.md.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-11-18):</strong> Diagrama mermaid e IDs UUID em <code>contracts/v1.md</code> &#167;1–2.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T006" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T006</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Definir contratos JSON e nomenclatura</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Especificar campos, formatos de URL, timestamps ISO 8601 UTC, vers&#227;o da ficha, estado de comando e erros; definir esquema dos t&#243;picos MQTT.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Exemplos de requests/responses partilhados.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-11-18):</strong> JSON de request/response, ISO 8601 UTC com <code>Z</code>, <code>version</code> da ficha, estados de comando, formato de erro e t&#243;picos MQTT em <code>contracts/v1.md</code> &#167;2–4.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T007" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T007</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Identificar riscos e plano B</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Definir decis&#227;o de motor Unity/Godot e integra&#231;&#227;o UnityLibrary/cliente separado; caso XR falhe, registar teste e alternativa document&#225;vel.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Matriz de risco com data-limite de decis&#227;o.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T008" data-area="Geral" data-prio="P1"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T008</strong> <span class="badge b-area">Geral</span><span class="badge b-P1">P1</span> <span class="task-title">Escolher fotografias de teste n&#227;o sens&#237;veis</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Separar imagens p&#250;blicas/licenciadas para testes e fotografias pessoais apenas por consentimento; preparar pelo menos 6 exemplos.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Pasta de amostras legalmente utiliz&#225;vel.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-12-01):</strong> 85 imagens de amostra em <code>app-android/app/src/main/assets/colecoes/</code> (<code>fotos_atoa</code>, <code>fotos_atoa_2</code>, <code>fotos_atoa_3</code>).</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T009" data-area="Geral" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T009</strong> <span class="badge b-area">Geral</span><span class="badge b-P1">P1</span> <span class="task-title">Definir crit&#233;rios de conclus&#227;o e m&#233;tricas</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Especificar evid&#234;ncia por tarefa, alvo provis&#243;rio de macro-F1, teste galeria vs museu, lat&#234;ncia de comando e tratamento de falhas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Plano inicial de avalia&#231;&#227;o.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T010" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T010</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Instalar e fixar vers&#245;es de Blender e Unity</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Instalar Blender, Unity Hub e editor LTS dispon&#237;vel; m&#243;dulo Android Build Support; escolher URP ou configura&#231;&#227;o mobile equivalente e registar vers&#245;es.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Projetos .blend e Unity abrem e fazem build.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-11-26):</strong> Blender 5.3 (Microsoft Store) e Unity 6000.0.85f2 (6 LTS, Hub 4.0.2) instalados; projeto Unity em Built-in Render Pipeline (cena pequena, luz cozinhada: chega para mobile sem URP). Vers&#227;o fixada em <code>museum-unity/ProjectSettings/ProjectVersion.txt</code>. M&#243;dulo Android Build Support (+ OpenJDK, SDK &amp; NDK) instalado; build Android feito (T012).</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T011" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T011</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Verificar telem&#243;vel, GPU e visor RV</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Testar build 3D Android no equipamento real; inventariar suporte ARCore e visor OpenXR, evitando assumir compatibilidade.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Checklist de hardware e captura da prova.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Em curso (2026-11-26):</strong> Telem&#243;vel: Samsung Galaxy A55 (SM-A556B), Android 17, ARM64; museu (APK com Unity) corre e navega. Visor: &#243;culos tipo Cardboard (sem OpenXR, ver T122). <strong>Falta:</strong> capturas/FPS e confirmar ARCore (T119).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T012" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T012</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Criar cena Unity m&#237;nima e compilar Android</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Cena com ch&#227;o, cubo/quadro, c&#226;mara e controlo; executar em telem&#243;vel; medir fps aproximado e erros.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> APK de teste a abrir no Android.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-11-26):</strong> Em vez da cena m&#237;nima, compilou-se logo o museu (<code>Assets/Editor/MuseumBuild.cs</code>, menu &quot;Museu → 3. Build APK de teste&quot;): IL2CPP, ARM64 + x86_64, minSdk 28 como a app, paisagem, build de desenvolvimento. APK de 179,5 MB (desenvolvimento, 2 arquiteturas) instalado no emulador Pixel_8: abre, mostra o museu e anda com o joystick touch; sem erros do Unity no logcat. <strong>Falta:</strong> FPS num telem&#243;vel real (emulador n&#227;o conta; ver T038).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T013" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T013</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Criar base Android em Kotlin/Jetpack Compose</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar projeto Empty Activity, Material 3, navega&#231;&#227;o m&#237;nima e packages data/domain/ui; fixar Gradle e SDK compat&#237;veis.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> App inicia no telem&#243;vel.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-12-01):</strong> Estrutura completa com <code>data/</code> (<code>Dtos.kt</code>, <code>PhotoRepository.kt</code>), <code>domain/</code> (<code>Models.kt</code>) e <code>ui/</code> (<code>MuseuApp.kt</code>, <code>CollectionScreen.kt</code>, <code>NewPhotoScreen.kt</code>, <code>EditPhotoScreen.kt</code>, <code>ExhibitionsScreen.kt</code>, <code>PhotosViewModel.kt</code>); app validada no emulador Pixel_8 e no Samsung A55.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T014" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T014</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Fazer spike Unity ↔ Android Studio</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Exportar Unity como projeto Gradle, identificar unityLibrary e launcher; incluir biblioteca num host Android, abrir fullscreen e regressar &#224; Compose UI.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> PoC abre/fecha Unity sem crash.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-11-26):</strong> <code>MuseumBuild.Export</code> (menu &quot;Museu → 4. Exportar para a app Android&quot;) gera <code>museum-unity/Builds/android-export</code> (<code>launcher</code> + <code>unityLibrary</code>; ignorado pelo Git). <code>app-android/settings.gradle.kts</code> inclui <code>:unityLibrary</code> dessa pasta s&#243; se existir (<code>BuildConfig.HAS_UNITY</code>) e passa-lhe as propriedades <code>unity.*</code>; <code>buildIl2Cpp</code> marcado como incompat&#237;vel com a configuration cache. Manifesto da app: <code>UnityPlayerGameActivity</code> no processo <code>:unity</code> (ao fechar, o Unity mata o seu processo, n&#227;o a app) e sem &#237;cone no launcher. Separador &quot;Exposi&#231;&#245;es&quot; → &quot;Visitar museu 3D&quot; (<code>ExhibitionsScreen.kt</code>). Unity: <code>BackToApp.cs</code> (bot&#227;o &quot;Voltar&quot; + recuar do Android → <code>finish()</code>). Testado no emulador Pixel_8: abre o museu, &quot;Voltar&quot; e recuar regressam &#224; Compose UI, reabre sem crash; app de debug com 54,7 MB. Compat&#237;vel com AGP 9.4 / Gradle 9.6 sem mexer no export. Valida&#231;&#227;o final da integra&#231;&#227;o (release, assinatura, conflitos): T116.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T015" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T015</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Testar Photo Picker Android</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Usar ActivityResultContracts.PickVisualMedia, obter Uri, ler imagem sem pedir acesso total &#224; galeria; identificar limites da URI e c&#243;pia tempor&#225;ria.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Imagem escolhida e mostrada no Compose.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-11-25):</strong> <code>app-android/app/src/main/java/pt/ipleiria/museuvirtual/ui/NewPhotoScreen.kt</code>: <code>PickVisualMedia.ImageOnly</code>, sem permiss&#245;es; imagem 4000&#215;3000 aberta reduzida (≤ 1600 px) e mostrada. Prova em <code>docs/evidencias/2026-11-25-photo-picker.png</code>. Limites do Uri (leitura tempor&#225;ria, copiar antes do upload) em <code>app-android/README.md</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T016" data-area="DDM" data-prio="P1"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T016</strong> <span class="badge b-area">DDM</span><span class="badge b-P1">P1</span> <span class="task-title">Desenhar mapa de navega&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Ecr&#227;s In&#237;cio, Cole&#231;&#227;o, Nova Fotografia, Editar Ficha, Exposi&#231;&#245;es, Museu, Defini&#231;&#245;es e Controlo; estados loading/erro/vazio.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Fluxo naveg&#225;vel com dados fict&#237;cios.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-12-02):</strong> Mapa documentado em <code>docs/android-navigation-map.md</code> e implementado em <code>ui/MuseuApp.kt</code> + <code>ui/NavigationMapScreens.kt</code> com 8 rotas (<code>inicio</code>, <code>colecao</code>, <code>nova</code>, <code>ficha/{id}</code>, <code>exposicoes</code>, <code>museu</code>, <code>controlo</code>, <code>definicoes</code>), 5 separadores inferiores com preserva&#231;&#227;o de estado e estados <code>Loading</code>/<code>Error</code>/<code>Empty</code>/<code>Content</code> com dados fict&#237;cios (<code>FakePhotoRepository</code> + <code>DEFAULT_DEVICES</code>). Validado em <code>NavigationMapTest</code> (<code>testDebugUnitTest</code> + <code>assembleDebug</code>).</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T017" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T017</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Definir problema de classifica&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Escolher 4–8 categorias visuais provis&#243;rias como praia, floresta e edif&#237;cio; separar r&#243;tulos visuais de exposi&#231;&#245;es pessoais como Fam&#237;lia.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Lista de classes e crit&#233;rios de rotulagem.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T018" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T018</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Selecionar dataset e licen&#231;as</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Inventariar origens, licen&#231;as, contagem e equil&#237;brio por classe; evitar fugas entre treino, valida&#231;&#227;o e teste.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Ficha de dataset e exemplos revistos.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T019" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T019</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Selecionar stack backend e persist&#234;ncia</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Proposta operacional: FastAPI + PostgreSQL + armazenamento local de ficheiros para MVP; confirmar equipa e limita&#231;&#245;es de alojamento.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> ADR com op&#231;&#245;es e decis&#227;o.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Feito (2026-12-01):</strong> ADR em <code>docs/adr/0001-backend-stack.md</code> (FastAPI + PostgreSQL + ficheiros locais + Mosquitto) e stack j&#225; implementada e funcional (T051–T055).</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T020" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T020</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Inventariar hardware IoT</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Escolher ESP32/alternativa, sensor de temperatura, rel&#233;/m&#243;dulo de ilumina&#231;&#227;o seguro, ventoinha baixa tens&#227;o e alimenta&#231;&#227;o apropriada.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Lista de equipamentos, interfaces e custos.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T021" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T021</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Confirmar seguran&#231;a do prot&#243;tipo f&#237;sico</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> N&#227;o atuar diretamente sobre instala&#231;&#227;o el&#233;trica/rede nem AC sem interface adequada; preferir LED/ventoinha em baixa tens&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Esquema seguro validado antes de montar.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T022" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T022</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Fazer prova MQTT e estados</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Instalar broker local; publicar leitura simulada e comando com correlationId e ack de aplica&#231;&#227;o, testando liga&#231;&#227;o/desliga&#231;&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Logs completos do ciclo de comando.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+      <li><strong>Em curso (2026-11-18):</strong> <code>iot/simulator.py</code> publica leituras e estado (com LWT offline), recebe comandos com <code>commandId</code> e responde <code>ack</code>; l&#243;gica testada em <code>iot/test_simulator.py</code>. <strong>Feito (2026-11-25):</strong> corrido com o Mosquitto do <code>docker compose</code>; log do simulador: <code>comando d554fd4f-… -&gt; applied {&#39;on&#39;: True}</code> e API devolveu <code>sent</code> no POST e <code>confirmed</code> no GET seguinte.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T023" data-area="Integração" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T023</strong> <span class="badge b-area">Integração</span><span class="badge b-P0">P0</span> <span class="task-title">Executar integra&#231;&#227;o vertical m&#237;nima</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Kotlin abre vis&#227;o Unity, Unity carrega um ID de fotografia fict&#237;cio, mostra quadro e regressa &#224; app; usar a mesma API ou contrato.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> V&#237;deo/print de intera&#231;&#227;o entre m&#243;dulos.</li>
+      <li><strong>Prazo:</strong> 2026-11-22</li>
+    </ul>
+  </div>
+</section>
+<section class="sprint">
+  <h2>S2 — Blender, estrutura e servi&#231;os (23–29 nov.)</h2>
+  <div class="task done" data-id="T024" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T024</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: criar ficheiro-base e conven&#231;&#245;es</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar museum_master.blend, cole&#231;&#245;es Architecture/Frames/Props/DigitalTwin, unidades m&#233;tricas, origem e naming consistente; guardar fontes no Git LFS se necess&#225;rio.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Cena organizada e versionada.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> <code>blender/museum_master.blend</code> com cole&#231;&#245;es Architecture/Frames/Props/DigitalTwin (+ Annotations e _Templates, que n&#227;o s&#227;o exportadas), unidades m&#233;tricas, Y = percurso, Z = cima, origem na porta de entrada. Nomes: <code>Hall_*</code>, <code>CorridorModule_NN</code>, <code>MNN_Slot_L/R</code>, <code>Frame_&lt;Variante&gt;</code>, <code>Photo_&lt;Variante&gt;</code>, <code>Twin_*</code>. <code>.blend</code>/<code>.fbx</code> em Git LFS (<code>.gitattributes</code>).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T025" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T025</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: desenhar planta simples do museu</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Esbo&#231;ar entrada, corredor modular, salas/exposi&#231;&#245;es e zona do g&#233;meo; estabelecer largura para circula&#231;&#227;o e escalas realistas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Planta 2D / esquema de circula&#231;&#227;o.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Planta em <code>docs/blender/planta.jpg</code>: entrada 8&#215;8 m (porta 2&#215;2,4 m) → corredor de 3 m&#243;dulos de 4 m com 4 m de largura → sala do g&#233;meo digital 6&#215;6 m. P&#233;-direito 3,2 m.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T026" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T026</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: construir blockout 3D</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Com cubos e planos, criar piso, paredes, teto, aberturas e porta; validar escala do visitante e altura dos quadros.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Percurso completo em geometria simples.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Percurso completo em caixas (piso, paredes, tetos, porta com lintel, passagens). Escala validada com <code>Visitor_1m75</code> e quadros centrados a 1,6 m. Vista do visitante em <code>docs/blender/blockout.jpg</code>. Export: <code>blender/export/museum_blockout.fbx</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T027" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T027</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: modelar segmento modular de corredor</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar m&#243;dulo reutiliz&#225;vel de parede/piso/teto com dimens&#245;es fixas; testar repeti&#231;&#227;o sem folgas para expans&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> M&#243;dulo duplic&#225;vel com encaixe correto.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> M&#243;dulo <code>CorridorModule</code> (piso + 2 paredes + teto filho), 4 m de comprimento de y=0 a y=4 local, por isso as c&#243;pias encaixam sem folgas (3 c&#243;pias na cena). Dois slots (empties <code>MNN_Slot_L/R</code>) por m&#243;dulo, virados para o centro, para o Unity p&#244;r quadros. Export: <code>blender/export/corridor_module.fbx</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T028" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T028</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: criar moldura parametriz&#225;vel</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Modelar uma moldura com &#225;rea interna plana para fotografia, orienta&#231;&#227;o e propor&#231;&#245;es; manter mesh da imagem separada.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Moldura e superf&#237;cie independentes.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Moldura com origem no centro da fotografia, virada para -Y; a fotografia &#233; um objeto filho separado (<code>Photo_*</code>, plano com UV 0..1, material <code>PhotoPlaceholder</code>) para o Unity trocar a textura.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T029" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T029</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: criar variantes de quadros</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Preparar quadros horizontal, vertical e quadrado ou suporte com letterbox sem distorcer fotos.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Tr&#234;s propor&#231;&#245;es verificadas.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Tr&#234;s variantes com &#225;rea interior 1,2&#215;0,9 (horizontal 4:3), 0,9&#215;1,2 (vertical) e 1,0&#215;1,0 (quadrado); propriedade <code>aspect</code> em cada uma. Outras propor&#231;&#245;es: letterbox no Unity. Exports <code>blender/export/frame_{landscape,portrait,square}.fbx</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T030" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T030</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">Blender: criar elementos secund&#225;rios</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Modelar plintos, bancos, sinal&#233;tica, rodap&#233;s e portas s&#243; se acrescentarem legibilidade, evitando detalhe excessivo.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Ambiente reconhec&#237;vel e leve.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Rodap&#233;s em todas as salas, aro da porta, lint&#233;is com sinal&#233;tica em relevo (&quot;Exposi&#231;&#245;es&quot;, &quot;G&#233;meo digital&quot;) e t&#237;tulo &quot;Museu Virtual&quot; na entrada, balc&#227;o de rece&#231;&#227;o, banco, 2 vasos com plantas, luzes de teto (discos na entrada, faixa em cada m&#243;dulo), passadeira no corredor e, por quadro, luz de quadro e placa de legenda. Detalhes do corredor s&#227;o filhos do m&#243;dulo, por isso v&#227;o no <code>corridor_module.fbx</code>. Total: 91 objetos, ~13 mil v&#233;rtices (a maior parte &#233; o texto).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T031" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T031</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: modelar zona f&#237;sica do g&#233;meo</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar &#225;rea com 2–3 molduras, candeeiro/LED, grelha de ventila&#231;&#227;o ou ventoinha e terminal de controlo.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Objetos separados e identific&#225;veis.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Sala 6&#215;6 m com 3 molduras f&#237;sicas na parede do fundo (vertical, horizontal, quadrada; slots <code>Twin_PhysicalFrame_1..3</code>), candeeiro suspenso <code>Twin_Light</code> (+ <code>Twin_Light_Bulb</code>), ventoinha <code>Twin_Fan</code> no pedestal, grelha de ventila&#231;&#227;o <code>Twin_VentGrille</code>, sensor <code>Twin_Sensor</code> e terminal de controlo <code>Twin_Terminal</code> (+ ecr&#227;). Luz, ventoinha e sensor t&#234;m <code>device_id</code> do contrato. Render: <code>docs/blender/gemeo.jpg</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T032" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T032</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: UV unwrap e materiais b&#225;sicos</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar UVs consistentes, materiais simples PBR com Base Color/Roughness, texturas de baixa resolu&#231;&#227;o e sem n&#243;s propriet&#225;rios essenciais.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Materiais reproduz&#237;veis no Unity.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> UV em todas as meshes (proje&#231;&#227;o por face, 1 UV = 1 m; fotografias com UV 0..1) e materiais Principled s&#243; com Base Color/Roughness/Metallic/Emission. Texturas 256&#215;256 geradas pelo script e sem costura (<code>blender/export/textures/T_Wall.png</code> estuque, <code>T_FloorWood.png</code> soalho), ligadas &#224; Base Color por um &#250;nico n&#243; Image Texture. Confirma&#231;&#227;o final no Unity fica em T036.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T033" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T033</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: corrigir transforms e piv&#244;s</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Aplicar scale/rotation aos objetos exportados; colocar pivot &#250;til para intera&#231;&#245;es; rever normais, faces duplicadas e dimens&#245;es.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Sem modelos invertidos ou desescalados.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Piv&#244;s &#250;teis: m&#243;veis e dispositivos pela base, <code>Twin_Light</code> no ponto de fixa&#231;&#227;o ao teto, sensor e grelha no centro; rotor da ventoinha separado (<code>Twin_Fan_Rotor</code>, filho de <code>Twin_Fan</code>) com piv&#244; no eixo, para rodar no Unity. <code>check_meshes()</code> em <code>build_museum.py</code> falha o build se houver escala/rota&#231;&#227;o por aplicar, faces degeneradas ou duplicadas, ou normais incoerentes; passa em todos os 82 objetos.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T034" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T034</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: exportar FBX para Unity</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Exportar segmentos/molduras/objetos para FBX; testar orienta&#231;&#227;o dos eixos, escala, hierarquia e texturas; manter .blend como fonte.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> 3 modelos importados no Unity sem perda cr&#237;tica.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> 5 FBX (<code>museum_blockout</code>, <code>corridor_module</code>, <code>frame_{landscape,portrait,square}</code>) com texturas por caminho relativo. <code>check_fbx()</code> reimporta cada um no Blender e compara nomes, hierarquia, posi&#231;&#227;o/tamanho, faces, materiais, texturas e <code>device_id</code>/<code>aspect</code>/<code>slot</code>: tudo igual. Encontrou e corrigiu um erro (<code>bake_space_transform</code> deitava as fotografias). Import no Unity (com &quot;Bake Axis Conversion&quot; ativo) passa para T036.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T035" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T035</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">Blender: criar LOD/vers&#245;es leves</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Reduzir pol&#237;gonos e materiais repetidos; avaliar atlas de texturas e inst&#226;ncias; n&#227;o exportar geometria invis&#237;vel.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Cena inicial fluida num Android real.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Faces nunca vistas apagadas (base no ch&#227;o, topo no teto, fundo da laje), texto com <code>resolution_u = 3</code>: cena exportada passou de ~13 mil para 5240 v&#233;rtices (5926 tri&#226;ngulos). Materiais partilhados (16), s&#243; 2 texturas de 256 px: atlas e inst&#226;ncias n&#227;o compensam a este tamanho. Medir FPS num Android real passa para T038.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T036" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T036</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: importar FBX e reconstruir prefabs</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar prefabs MuseumSection, Frame, Prop, DigitalTwinZone; atribuir materiais e colliders apenas onde necess&#225;rio.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Cena composta por prefabs reutiliz&#225;veis.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Nota (vinda de T034):</strong> importar a pasta <code>blender/export/</code> inteira (FBX + <code>textures/</code>) com &quot;Bake Axis Conversion&quot; ativo e confirmar eixos, escala e texturas.</li>
+      <li><strong>Feito (2026-11-26):</strong> <code>MuseumSetup.cs</code> copia <code>blender/export/</code> para <code>Assets/Models/Museum</code> (Bake Axis Conversion, UV2, <code>device_id</code>/<code>aspect</code>/<code>slot</code> no componente <code>BlenderProps</code>) e gera os prefabs <code>MuseumShell</code> (entrada + sala do g&#233;meo, faz de DigitalTwinZone), <code>CorridorModule</code> (= MuseumSection, slots vazios) e <code>Frame_{Landscape,Portrait,Square}</code> (com <code>BoxCollider</code> para o toque). A cena <code>Museum.unity</code> &#233; composta por inst&#226;ncias: casca + 3 m&#243;dulos + molduras nos slots, na pose do Blender. Colliders s&#243; em paredes, ch&#227;o e m&#243;veis. Eixos, escala e texturas confirmados nos renders <code>docs/unity/</code>. Props soltos n&#227;o t&#234;m prefab pr&#243;prio (est&#227;o na casca).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T037" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T037</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: preparar ilumina&#231;&#227;o e c&#226;mara</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Configurar ilumina&#231;&#227;o baked/est&#225;tica quando poss&#237;vel, c&#226;mara e p&#243;s-processamento leve; validar imagem num telem&#243;vel.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Museu leg&#237;vel e sem custo excessivo.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-26):</strong> Luz cozinhada (1 ponto por divis&#227;o, lightmap 8 texels/m, 1 mapa 1024, n&#227;o direcional) + ambiente trilight; s&#243; a luz do candeeiro do g&#233;meo (<code>Twin_Light_Source</code>) &#233; em tempo real, para seguir o estado do dispositivo. Tudo est&#225;tico exceto os dispositivos do g&#233;meo. C&#226;mara na 1.&#170; pessoa a 1,6 m, FOV 60&#176;, sem p&#243;s-processamento (custo). Imagem no telem&#243;vel valida-se com T038.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T038" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T038</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: implementar navega&#231;&#227;o 3D mobile</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Implementar movimento e rota&#231;&#227;o por joystick/touch, limites, colis&#245;es e bot&#227;o de sair/voltar &#224; cole&#231;&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Percorrer corredor e abrir quadro num telem&#243;vel.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Nota (vinda de T035):</strong> ao testar no telem&#243;vel, medir FPS da cena inicial (~5,2 mil v&#233;rtices).</li>
+      <li><strong>Em curso (2026-11-26):</strong> <code>FirstPersonTouch.cs</code>: metade esquerda do ecr&#227; = joystick virtual, metade direita = olhar; WASD + bot&#227;o direito no Editor; <code>CharacterController</code> contra colliders. O setup verifica que o visitante nasce no ch&#227;o e n&#227;o atravessa paredes. Bot&#227;o &quot;Voltar&quot; e recuar do Android regressam &#224; app (<code>BackToApp.cs</code>, T014). Velocidade 3 m/s (2,2 m/s em RV). J&#225; a navegar no Samsung A55. <strong>Falta:</strong> confirmar abrir quadro no telem&#243;vel (T039) e medir FPS.</li>
+      <li><strong>Atualiza&#231;&#227;o (2026-11-27):</strong> <code>FirstPersonTouch.cs</code> passa a ler os toques pelo Input System (<code>Touchscreen</code>): na <code>UnityPlayerGameActivity</code> o <code>Input.touches</code> antigo s&#243; garantia um dedo e n&#227;o dava para andar e olhar ao mesmo tempo. Joystick vis&#237;vel onde o dedo toca e ajuda dos gestos nos primeiros 6 s; dedos que come&#231;am nos bot&#245;es n&#227;o contam. <strong>Feito:</strong> testado no Samsung A55, andar e olhar ao mesmo tempo a funcionar.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T039" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T039</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: criar hotspot e painel de fotografia</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Raycast/tap para selecionar moldura, apresentar t&#237;tulo/descri&#231;&#227;o/categoria e fechar detalhe.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Quadro demonstrativo clic&#225;vel.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Em curso (2026-11-26):</strong> <code>MuseumInteraction.cs</code> + <code>PhotoPanel.cs</code> + <code>FrameInfo.cs</code>: toque curto no quadro (ou A no comando; em RV, olhar + toque/A) abre um painel 3D (funciona nos dois olhos) com t&#237;tulo, forma e descri&#231;&#227;o; fecha com toque, A, B ou ao afastar-se 2,5 m. Dados por agora de demonstra&#231;&#227;o (slot e forma da moldura) at&#233; haver API (T059/T062). Visto no render <code>docs/unity/quadro.png</code>. <strong>Falta:</strong> testar no telem&#243;vel.</li>
+      <li><strong>Atualiza&#231;&#227;o (2026-11-27):</strong> Molduras de formato fixo em vez de esticadas &#224; medida: quadrada, horizontal 4:3/3:2/16:9, panor&#226;mica 2:1, vertical 3:4/2:3/9:16/1:2 (~1 m&#178; cada, m&#225;x. 1,4 &#215; 1,3 m); cada fotografia vai para a de propor&#231;&#227;o mais parecida e o resto corta-se ao centro (<code>MuseumBuilder.FrameSize</code>, verificado em <code>MuseumSetup.CheckFrameSizes</code>). O painel mostra a moldura usada.</li>
+      <li><strong>Feito (2026-11-27):</strong> testado no Samsung A55: abrir quadro e molduras por formato a funcionar.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T040" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T040</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">Unity: estruturar cenas e pacotes</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Separar bootstrap, museu, zona XR e assets; organizar pastas Scenes/Prefabs/Materials/Scripts/StreamingAssets.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Projeto Unity f&#225;cil de integrar.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T041" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T041</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar navega&#231;&#227;o Jetpack Compose</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Adicionar Navigation Compose, rotas e ViewModels para ecr&#227;s principais; centralizar estado da sess&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Navega&#231;&#227;o sem falhas de regresso.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-27):</strong> Navigation Compose 2.9.3 com rotas <code>colecao</code>, <code>nova</code>, <code>museu</code> e <code>ficha/{id}</code> (<code>ui/MuseuApp.kt</code>); separadores guardam e rep&#245;em o estado; recuar a partir da ficha volta &#224; cole&#231;&#227;o (n&#227;o &#224; escolha j&#225; feita). Um s&#243; <code>PhotosViewModel</code> para a app (estado da sess&#227;o), criado em <code>MuseuApp</code>. Testado no emulador Pixel_8: Cole&#231;&#227;o → Nova fotografia → ficha → seguinte → Cole&#231;&#227;o sem falhas. Ainda sem ecr&#227;s In&#237;cio/Defini&#231;&#245;es/Controlo (T016).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T042" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T042</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Criar UI Material 3 e estados</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Construir ecr&#227;s iniciais com componentes comuns, loaders, erros e ecr&#227;s vazios.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Fluxo completo com mocks.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-27):</strong> Estado comum <code>UiState</code> (a carregar / erro / vazio / conte&#250;do) em <code>ui/PhotosViewModel.kt</code>; Cole&#231;&#227;o em grelha com fichas e &quot;Sem ficha&quot;, ecr&#227; vazio com a&#231;&#227;o (<code>EmptyState</code>), Museu 3D com cart&#245;es de cole&#231;&#227;o. Fluxo completo com dados fict&#237;cios (<code>FakePhotoRepository</code>). Capturas em <code>docs/evidencias/2026-11-27-colecao.png</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T043" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T043</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar sele&#231;&#227;o m&#250;ltipla de fotografias</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Photo Picker m&#250;ltiplo com valida&#231;&#227;o MIME/tamanho e pr&#233;-visualiza&#231;&#227;o; gerir URIs e limites de permiss&#245;es.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Sele&#231;&#227;o de v&#225;rias imagens com pr&#233;via.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-27):</strong> <code>PickMultipleVisualMedia</code> (at&#233; 20) em <code>ui/NewPhotoScreen.kt</code>: valida tipo (JPEG/PNG/WebP/HEIC) e tamanho (≤ 20 MB, igual ao limite do museu 3D), mostra as recusadas com o motivo e a pr&#233;via das aceites; pede permiss&#227;o persistente do Uri para a miniatura durar at&#233; ao upload. Captura em <code>docs/evidencias/2026-11-27-selecao-multipla.png</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T044" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T044</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Criar formul&#225;rio de ficha</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> T&#237;tulo, descri&#231;&#227;o/mem&#243;ria, categorias sugeridas/edit&#225;veis, exposi&#231;&#227;o e valida&#231;&#227;o; distinguir r&#243;tulo IA de escolha humana.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Ficha edit&#225;vel e validada.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-27):</strong> <code>ui/EditPhotoScreen.kt</code>: t&#237;tulo (obrigat&#243;rio, ≤ 200), descri&#231;&#227;o, mem&#243;ria, categorias (at&#233; 10, ≤ 50 car.) e exposi&#231;&#245;es; regras em <code>domain/CardRules</code>, iguais &#224;s do backend. R&#243;tulos da IA aparecem como &quot;Nome &#183; IA 87%&quot; e t&#234;m de ser confirmados antes de guardar; os escritos pela pessoa contam como confirmados. &quot;Guardar&quot; passa &#224; pr&#243;xima fotografia sem ficha. Apagar com confirma&#231;&#227;o. Sugest&#245;es de categoria por agora fixas (at&#233; haver modelo, T050). Captura em <code>docs/evidencias/2026-11-27-ficha.png</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T045" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T045</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Criar Repository e modelos DTO</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Definir PhotoDto/ExhibitionDto/PredictionDto/DeviceDto, Result/UiState, mapeamentos e separa&#231;&#227;o data/domain/ui.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Mocks substitu&#237;veis por API sem refazer UI.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-27):</strong> <code>data/Dtos.kt</code> com <code>PhotoDto</code>, <code>LabelDto</code>, <code>ExhibitionDto</code>, <code>DeviceDto</code>, <code>PredictionDto</code> (campos iguais a <code>backend/app/schemas.py</code>) e mapeamentos para <code>domain/Models.kt</code>; interface <code>PhotoRepository</code> com <code>FakePhotoRepository</code> em mem&#243;ria. A UI s&#243; fala com a interface: trocar pela API (T046) muda s&#243; <code>AppGraph</code>. Testes em <code>app/src/test/.../domain/RulesTest.kt</code> (valida&#231;&#227;o, ficheiros, exposi&#231;&#245;es ao guardar/apagar).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T046" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T046</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Configurar cliente HTTPS</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Integrar Retrofit/OkHttp ou Ktor Client, timeouts, log em debug, serializa&#231;&#227;o JSON e URL de desenvolvimento configur&#225;vel.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Chamada GET de teste ao backend.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-12-01):</strong> <code>data/ApiClient.kt</code> com Retrofit 2.11 + OkHttp 4.12 + Gson (<code>MuseuApi</code> com <code>health</code>, <code>photos</code>, <code>exhibitions</code>, <code>devices</code>), timeouts (<code>15s</code> liga&#231;&#227;o / <code>30s</code> leitura e escrita), <code>HttpLoggingInterceptor</code> apenas em <code>BuildConfig.DEBUG</code>, <code>BuildConfig.API_BASE_URL</code> configur&#225;vel via <code>-Pmuseu.apiBaseUrl</code> (omiss&#227;o <code>http://10.0.2.2:8000/api/v1/</code>), permiss&#227;o <code>INTERNET</code> e <code>usesCleartextTraffic</code> s&#243; em debug. Exposto em <code>AppGraph.api</code> e validado com <code>MockWebServer</code> em <code>ApiClientTest</code> (<code>GET /api/v1/health</code> e <code>GET /api/v1/photos</code>).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T047" data-area="DDM" data-prio="P1"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T047</strong> <span class="badge b-area">DDM</span><span class="badge b-P1">P1</span> <span class="task-title">Configurar cache local simples</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Room opcional para fichas/miniaturas, ou cache com Coil; evitar sincroniza&#231;&#227;o offline complexa no MVP.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Cole&#231;&#227;o carrega sem repetir downloads desnecess&#225;rios.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-12-01):</strong> Cache de imagens em mem&#243;ria (25%) e disco (<code>image_cache</code>, 64 MiB) com <strong>Coil 2.7</strong> (<code>AsyncImage</code> em <code>UriImage</code>, a carregar <code>thumbnailUri</code> na grelha), cache HTTP em disco no OkHttp (<code>http_cache</code>, 10 MiB em <code>ApiClient</code>) e cache local simples em JSON (<code>data/LocalCollectionCache.kt</code> + <code>CachedPhotoRepository</code> com TTL de 60s e preserva&#231;&#227;o de rascunhos locais <code>content://</code> sem fila offline complexa). Validado com <code>testDebugUnitTest</code> (<code>BUILD SUCCESSFUL</code>, <code>LocalCollectionCacheTest</code> e <code>ApiClientTest</code>).</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T048" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T048</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar pipeline de prepara&#231;&#227;o de dados</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Normalizar RGB e tamanhos, descartar duplicados, dividir por grupos relacionados em treino/valida&#231;&#227;o/teste; documentar semente.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Script reproduz&#237;vel sem leakage.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T049" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T049</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Criar CNN de refer&#234;ncia</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Construir CNN pequena de raiz com TensorFlow/Keras, treinar baseline e guardar m&#233;tricas/curvas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Modelo e hist&#243;rico do treino guardados.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T050" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T050</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Preparar MobileNetV2 pr&#233;-treinada</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Implementar transfer learning com pesos eleg&#237;veis e cabe&#231;a para classes escolhidas; congelar backbone no primeiro treino.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Primeiro modelo MobileNetV2 trein&#225;vel.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T051" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T051</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Criar projeto API FastAPI e OpenAPI</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Endpoints /health, /photos, /exhibitions, /devices, /commands e estrutura routers/services/schemas/repos.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> GET /health e docs execut&#225;veis.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-18):</strong> <code>backend/app/</code> com routers <code>/health</code>, <code>/photos</code>, <code>/exhibitions</code>, <code>/devices</code>, <code>/commands</code>; OpenAPI em <code>/docs</code> verificado a correr. Sem camadas services/repos separadas (routers + schemas + models chegam por agora).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T052" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T052</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Criar tabelas PostgreSQL e migra&#231;&#245;es</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Tabelas users, photos, labels, exhibitions, exhibition_photos, frames, physical_frames, devices, readings, commands; PK/FK e timestamps.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Migra&#231;&#227;o executada e revers&#237;vel.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Em curso (2026-11-18):</strong> Todas as tabelas pedidas em <code>backend/app/models.py</code>; migra&#231;&#227;o <code>backend/alembic/versions/55c9058a2430_initial_schema.py</code>; upgrade → downgrade → upgrade testado em SQLite. <strong>Feito (2026-11-25):</strong> <code>alembic upgrade head</code>, <code>downgrade base</code> e <code>upgrade head</code> em PostgreSQL 16 (Docker).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T053" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T053</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar upload de ficheiro</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Validar MIME e tamanho, gerar ID e path seguro, guardar original e miniatura; impedir traversal e sobrescrita.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Foto enviada e consult&#225;vel por ID.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-18):</strong> <code>backend/app/storage.py</code>: formato validado pelo conte&#250;do (JPEG/PNG/WEBP), m&#225;x. 10 MB, nome UUID gerado pelo servidor (nome do cliente ignorado), original + miniatura JPEG 400 px. Coberto por testes.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T054" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T054</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Criar CRUD inicial de fotografias e exposi&#231;&#245;es</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar, listar, alterar, apagar e associar foto a exposi&#231;&#227;o; devolver erros HTTP coerentes.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Testes b&#225;sicos de API passam.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Feito (2026-11-18):</strong> CRUD de fotografias e exposi&#231;&#245;es + associar/mover/desassociar foto com <code>position</code>; 404/413/415/422 coerentes. 10 testes em <code>backend/tests/test_api.py</code> passam.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T055" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T055</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Configurar Docker Compose de desenvolvimento</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Backend, PostgreSQL e Mosquitto; volumes, healthchecks e ficheiro .env.example sem passwords reais.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Ambiente sobe com comando documentado.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Em curso (2026-11-18):</strong> <code>docker-compose.yml</code> com PostgreSQL 16, Mosquitto 2 e backend, volumes, healthchecks e <code>.env.example</code>. <strong>Feito (2026-11-25):</strong> <code>docker compose up --build</code> sobe os tr&#234;s servi&#231;os saud&#225;veis; backend com <code>MQTT_HOST: mqtt</code>.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T056" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T056</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar IoT simulado com MQTT</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Publicar temperatura/estado periodicamente e receber setDesiredState com ack e status observado; usar IDs &#250;nicos de comando.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Dashboard de broker mostra eventos.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Em curso (2026-11-18):</strong> Simulador com temperatura peri&#243;dica, estado observado, ack, deduplica&#231;&#227;o por <code>commandId</code> e expira&#231;&#227;o. <strong>2026-11-25:</strong> eventos confirmados atrav&#233;s da API (leituras, estado, ack). <strong>Falta:</strong> captura num dashboard do broker (ex.: MQTT Explorer).</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T057" data-area="Integração" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T057</strong> <span class="badge b-area">Integração</span><span class="badge b-P0">P0</span> <span class="task-title">Definir pasta de contratos partilhados</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar OpenAPI, JSON de exemplo e conven&#231;&#245;es de assetID/photoID/exhibitionID; fixar vers&#245;es antes da liga&#231;&#227;o real.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Android, Unity e API interpretam os mesmos IDs.</li>
+      <li><strong>Prazo:</strong> 2026-11-29</li>
+      <li><strong>Em curso (2026-11-18):</strong> <code>contracts/v1.md</code> com exemplos JSON e conven&#231;&#245;es de IDs; OpenAPI gerado em <code>/docs</code>. <strong>Falta:</strong> Android e Unity confirmarem o contrato.</li>
+    </ul>
+  </div>
+</section>
+<section class="sprint">
+  <h2>S3 — Primeiro percurso ponta a ponta (30 nov.–6 dez.)</h2>
+  <div class="task" data-id="T058" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T058</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: implementar PhotoFrame prefab din&#226;mico</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Associar frameId/photoId/exhibitionId; texture no material da superf&#237;cie interna, preservar propor&#231;&#227;o sem deformar imagem.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Uma fotografia do backend aparece na moldura certa.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T059" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T059</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: obter dados de exposi&#231;&#227;o pela API</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Cliente HTTP em C# para GET /exhibitions/{id} e respectivas fotos; gerir token/autoriza&#231;&#227;o conforme contrato.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Instancia pelo menos uma exposi&#231;&#227;o real.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T060" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T060</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: descarregar miniaturas e texturas</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Download ass&#237;ncrono, cache de miniaturas, tratamento de URL inv&#225;lida e descarte de Texture2D quando j&#225; n&#227;o vis&#237;vel.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Carregamento sem congelar a cena.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T061" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T061</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: mapear posi&#231;&#245;es e ordem das molduras</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Gerar layout com posi&#231;&#245;es fixas ou slots e IDs persistentes, evitando que fotos mudem aleatoriamente de quadro.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Mesma cole&#231;&#227;o gera disposi&#231;&#227;o previs&#237;vel.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T062" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T062</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: intera&#231;&#227;o com quadro e ficha</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Tap/raycast abre cart&#227;o com t&#237;tulo, descri&#231;&#227;o/mem&#243;ria, categorias confirmadas e bot&#227;o de regressar.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Consulta completa da ficha num quadro real.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T063" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T063</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">Unity: tela de sele&#231;&#227;o de exposi&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar acesso direto &#224; exposi&#231;&#227;o sem percorrer todas as salas; suportar regressar &#224; cole&#231;&#227;o Android.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Alternar exposi&#231;&#245;es facilmente.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T064" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T064</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: confirmar ciclo de vida com Android</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Abrir, suspender, retomar e fechar Unity repetidamente; gerir estados/&#225;udio/orienta&#231;&#227;o/tecla Back.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> 10 ciclos sem crash nem estado perdido.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T065" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T065</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar upload multipart real</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Usar ContentResolver para obter stream do Uri e enviar imagem por multipart com feedback de progresso; lidar com cancelamento.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Imagem nova aparece no backend.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+      <li><strong>Feito (2026-12-02):</strong> <code>data/MultipartUpload.kt</code>: <code>ContentResolverPhotoStreamOpener</code> lê o <code>Uri</code> (nome, MIME, tamanho) e <code>StreamingMultipartRequestBody</code> envia em blocos de 8 KiB com progresso (<code>UploadProgress</code>) e cancelamento (<code>InterruptedIOException</code>); <code>NewPhotoScreen</code> mostra barra de progresso e &quot;Cancelar envio&quot;. Logger HTTP só com cabeçalhos em multipart. Testes em <code>MultipartUploadTest</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T066" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T066</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Integrar endpoint de an&#225;lise da IA</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> POST /photos/{id}/analyze; aceitar taskId e consultar estado at&#233; receber categorias/scores/vers&#227;o do modelo.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> UI exibe resposta real de IA.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+      <li><strong>Feito (2026-12-02):</strong> <code>POST /photos/{id}/analyze</code> + polling de <code>GET /analysis/{taskId}</code> (<code>pending</code>/<code>running</code>/<code>done</code>/<code>failed</code>, 1 s, máx. 30 tentativas) em <code>CachedPhotoRepository.analyzePhoto</code>; ficha mostra estado, <code>taskId</code>, versão do modelo e permite cancelar/repetir. Testes em <code>AiAnalysisTest</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T067" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T067</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar revis&#227;o de etiquetas</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Permitir aceitar/rejeitar/editar sugest&#245;es e n&#227;o mostrar confian&#231;a como certeza; bloquear grava&#231;&#227;o de fichas incompletas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Categorias humanas ficam distintas das candidatas.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+      <li><strong>Feito (2026-12-02):</strong> <code>domain/LabelReview</code> (aceitar/rejeitar/editar/adicionar); sugestões IA separadas das categorias da ficha (&quot;aceite (IA)&quot; vs &quot;humana&quot;); score só como relevância qualitativa, nunca percentagem; <code>CardRules</code> bloqueia gravação com sugestões pendentes ou análise em curso.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T068" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T068</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Guardar e editar ficha no backend</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> PUT/PATCH foto com t&#237;tulo, mem&#243;ria, tags confirmadas, exposi&#231;&#227;o; mostrar sucesso/erro e garantir consist&#234;ncia.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Atualizar ficha sobrevive a rein&#237;cio da app.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+      <li><strong>Feito (2026-12-02):</strong> <code>saveCard</code> faz <code>PATCH /photos/{id}</code> (título, descrição, memória, etiquetas confirmadas) e sincroniza exposições (<code>PUT</code>/<code>DELETE /exhibitions/{id}/photos/{photoId}</code>), resolvendo exposições locais para UUID; mensagens de sucesso/erro na ficha e cache local atualizada. Testes em <code>SaveCardRemoteTest</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T069" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T069</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Criar grelha de cole&#231;&#227;o com Coil</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Mostrar miniaturas, filtros simples por categoria/exposi&#231;&#227;o, abrir detalhe e eliminar quando autorizado.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Fotos do backend vis&#237;veis e edit&#225;veis.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+      <li><strong>Feito (2026-12-02):</strong> <code>CollectionScreen</code>: grelha com miniaturas Coil (<code>thumbnailUri</code>), filtros por exposição e categoria confirmada, abrir ficha e eliminar no servidor com confirmação (<code>DELETE /photos/{id}</code>). Testes em <code>CollectionGridAndDeleteTest</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T070" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T070</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Criar bot&#227;o Entrar no Museu com contexto</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Passar exhibitionId/user/session de forma definida ao Unity; n&#227;o transmitir fotografia em mem&#243;ria se a API resolver por IDs.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Cena abre na exposi&#231;&#227;o certa.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+      <li><strong>Feito (2026-12-02):</strong> <code>ui/MuseumLaunchContext.kt</code>: &quot;Entrar no Museu&quot; passa ao Unity só <code>exhibitionId</code>, <code>exhibitionIds</code>, <code>userId</code>, <code>sessionToken</code>, <code>apiBaseUrl</code> (+ JSON <code>museumContext</code>), sem imagens em memória; token nunca em logs (<code>toRedactedLogSummary</code>). Testes em <code>MuseumLaunchContextTest</code>.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T071" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T071</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Guardar artefactos do modelo e metadados</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Exportar modelo escolhido provisoriamente, classes, preprocessamento e modelVersion; evitar treinar com fotos de utilizadores por omiss&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Um artefacto reprodut&#237;vel e versionado.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T072" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T072</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Expor fun&#231;&#227;o de infer&#234;ncia real</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar servi&#231;o Python que recebe imagem, aplica preprocessamento id&#234;ntico ao treino e devolve classes, pontua&#231;&#245;es e vers&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Resposta JSON v&#225;lida para imagem de teste.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T073" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T073</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Ligar endpoint do backend ao modelo</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Backend encaminha tarefa ao servi&#231;o ML ou m&#243;dulo local, gere timeout e falhas, associa previs&#245;es ao photoId.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Uma imagem carregada recebe etiquetas.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T074" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T074</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar endpoint de an&#225;lise com estado</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar /analyze e /analysis/{taskId}; estado pending/running/done/failed; proteger execu&#231;&#227;o contra pedidos duplicados.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Ciclo de vida de infer&#234;ncia observ&#225;vel.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T075" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T075</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar URLs e permiss&#245;es de imagem</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> API serve miniaturas/originais apenas para utilizador autorizado; n&#227;o expor caminhos de sistema.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Unity/Android recebem imagens em permiss&#245;es corretas.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T076" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T076</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Definir autentica&#231;&#227;o m&#237;nima coerente</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar conta/identidade de demonstra&#231;&#227;o, token ou sess&#227;o e autoriza&#231;&#227;o para fotografias; separar permiss&#245;es IoT de leitura.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Pedidos indevidos recebem 401/403.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T077" data-area="Integração" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T077</strong> <span class="badge b-area">Integração</span><span class="badge b-P0">P0</span> <span class="task-title">DEMO 1: fotografia do telem&#243;vel no museu</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Usar uma fotografia real ou teste: importar → IA → rever → mem&#243;ria → associar exposi&#231;&#227;o → mostrar em moldura Unity.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> V&#237;deo e checklist de todos os passos at&#233; 06/12.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T078" data-area="Integração" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T078</strong> <span class="badge b-area">Integração</span><span class="badge b-P0">P0</span> <span class="task-title">Testar falhas do percurso principal</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Sem rede, classifica&#231;&#227;o lenta, imagem corrompida, sa&#237;da do Unity e regresso; n&#227;o perder altera&#231;&#245;es da ficha.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Erros reproduzidos com mensagens adequadas.</li>
+      <li><strong>Prazo:</strong> 2026-12-06</li>
+    </ul>
+  </div>
+</section>
+<section class="sprint">
+  <h2>S4 — Exposi&#231;&#245;es, IA e desempenho (7–13 dez.)</h2>
+  <div class="task" data-id="T079" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T079</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: finalizar arquitetura e cenografia essencial</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Refinar paredes, portas, piso e escala sem sacrificar desempenho; manter origem .blend separada dos exports.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Museu visualmente coerente em telem&#243;vel.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T080" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T080</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: preparar UV e texturas otimizadas</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Reunir materiais, reduzir draw calls e texturas, evitar superf&#237;cies excessivamente detalhadas; documentar resolu&#231;&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Sem texturas perdidas ap&#243;s novo export.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T081" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T081</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: preparar molduras com propor&#231;&#245;es reais</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Rever molduras retrato/paisagem e placas de legenda; evitar esticar fotografias do utilizador.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Fotos extremas n&#227;o ficam deformadas.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T082" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T082</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: implementar expans&#227;o modular de salas</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Instanciar segmentos reutiliz&#225;veis ligados por entradas; gerar/associar sec&#231;&#245;es a exposi&#231;&#245;es por ID.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Nova exposi&#231;&#227;o adiciona espa&#231;o sem remodelar cena.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T083" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T083</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: lazy loading e cache</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Carregar miniaturas pr&#243;ximas/vis&#237;veis; libertar texturas distantes e limitar simultaneidade dos pedidos.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Estabilidade de mem&#243;ria com 30+ fotos de teste.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T084" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T084</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: mostrar estado vazio e atualiza&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Exposi&#231;&#245;es vazias, foto apagada, refresh depois de editar na app; revalidar vers&#227;o dos dados.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Quadros refletem altera&#231;&#245;es do backend.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T085" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T085</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">Unity: adicionar navega&#231;&#227;o r&#225;pida</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Minimapa simples, lista/teleporte de exposi&#231;&#245;es, bot&#227;o home e indica&#231;&#227;o de localiza&#231;&#227;o do visitante.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Localizar exposi&#231;&#227;o sem percorrer todo corredor.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T086" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T086</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">Unity: melhorar luz e qualidade visual</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Ajustar intensidade, sombras/baked lights, cor das paredes e legibilidade das fotografias; testar FPS real.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Est&#233;tica final sem travagens significativas.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T087" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T087</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">CRUD de exposi&#231;&#245;es em Compose</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar, renomear, listar e apagar exposi&#231;&#245;es; associar/desassociar fotos sem duplicar ficheiros.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Exposi&#231;&#245;es refletidas no Unity.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+      <li><strong>Feito (2026-12-02):</strong> <code>ManageExhibitionsScreen</code>: criar, listar, renomear/editar descrição e apagar exposições (fotos mantêm-se), associar/desassociar fotos por ID sem duplicar ficheiros (<code>POST</code>/<code>PATCH</code>/<code>DELETE /exhibitions</code>). Testes em <code>ExhibitionsCrudTest</code>. <strong>Falta:</strong> confirmar reflexo no Unity (T059/T084).</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T088" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T088</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Reorganizar ordem da cole&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Permitir escolher ordem de apresenta&#231;&#227;o de fotos ou posi&#231;&#227;o l&#243;gica de slot, gravada no backend.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Ordem est&#225;vel ap&#243;s rein&#237;cio.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+      <li><strong>Feito (2026-12-02):</strong> Backend: coluna <code>photos.position</code> (migração <code>a81f3b72c910_add_photo_position.py</code>) e <code>PUT /photos/order</code>; app: modo &quot;Ordenar&quot; na coleção e &quot;Slots&quot; por exposição (<code>position</code> em <code>PUT /exhibitions/{id}/photos/{photoId}</code>), persistido no servidor e na cache. Testes em <code>CollectionReorderTest</code> e <code>backend/tests/test_api.py</code>.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T089" data-area="DDM" data-prio="P1"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T089</strong> <span class="badge b-area">DDM</span><span class="badge b-P1">P1</span> <span class="task-title">Pesquisa e filtros b&#225;sicos</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Pesquisar por t&#237;tulo e filtrar por categoria confirmada ou exposi&#231;&#227;o; n&#227;o incluir pesquisa sem&#226;ntica como requisito inicial.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Encontrar foto por t&#237;tulo e categoria.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+      <li><strong>Feito (2026-12-02):</strong> Pesquisa por título (sem acentos/maiúsculas) e filtros por categoria confirmada e exposição (<code>domain/CollectionFilter</code>); API aceita <code>q</code>, <code>label</code>, <code>exhibition_id</code> em <code>GET /photos</code>. Sem pesquisa semântica.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T090" data-area="DDM" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T090</strong> <span class="badge b-area">DDM</span><span class="badge b-P1">P1</span> <span class="task-title">Melhorar UX e acessibilidade da ficha</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Textos leg&#237;veis, estados sem rede, valida&#231;&#245;es e navega&#231;&#227;o acess&#237;vel; confirmar tamanho de miniaturas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Percurso realiz&#225;vel sem instru&#231;&#245;es externas.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T091" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T091</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Executar compara&#231;&#227;o CNN vs MobileNetV2</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Usar mesma separa&#231;&#227;o treino/valida&#231;&#227;o/teste e mesmas classes; comparar tamanho, desempenho e lat&#234;ncia.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Tabela de resultados compar&#225;veis.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T092" data-area="AAP" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T092</strong> <span class="badge b-area">AAP</span><span class="badge b-P1">P1</span> <span class="task-title">Experimentar fine-tuning e data augmentation</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Ajustar &#250;ltimas camadas, testar augmentations apenas em treino, Adam/SGD, dropout/L2 e registar configura&#231;&#245;es.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Experimentos rastre&#225;veis sem confundir vari&#225;veis.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T093" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T093</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Avaliar precis&#227;o, recall e macro-F1</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Calcular matriz de confus&#227;o, precis&#227;o e revoca&#231;&#227;o por classe, F1 macro, baseline de maioria e lat&#234;ncia.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Relat&#243;rio de m&#233;tricas e erros.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T094" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T094</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Definir limiar de sugest&#245;es</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Escolher limiar exclusivamente na valida&#231;&#227;o; indicar quando n&#227;o h&#225; sugest&#227;o fi&#225;vel; guardar scores para an&#225;lise.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Pol&#237;tica de absten&#231;&#227;o definida.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T095" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T095</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Ligar sensor de temperatura ao ESP32</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Ler sensor adequado ao equipamento, definir unidade &#176;C, intervalo, timestamp, sinalizar erro/desconex&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Telemetria real recebida no broker.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T096" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T096</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Montar LED/luz segura em baixa tens&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Controlar LED/fita ou m&#243;dulo seguro atrav&#233;s de GPIO adequado, evitando interven&#231;&#227;o em 230 V.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Comando local liga/desliga luz.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T097" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T097</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Montar ventoinha de demonstra&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Comando por transistor/MOSFET adequado e alimenta&#231;&#227;o dimensionada; distinguir ventila&#231;&#227;o de AC real.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Ventoinha responde sem risco el&#233;trico.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T098" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T098</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Publicar estado observado e disponibilidade</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> MQTT telemetria peri&#243;dica, lastSeen, online/offline, lightObserved e fanObserved; validar diferencia&#231;&#227;o entre pedido e observa&#231;&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Valores reais exibidos no backend.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T099" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T099</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar pipeline MQTT do servidor</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Subscrever leituras e acks; guardar readings e estado atual no PostgreSQL; expor GET /devices/status.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> API devolve leitura com timestamp.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+      <li><strong>Feito (2026-11-25):</strong> <code>backend/app/mqtt.py</code> subscreve <code>readings/+</code>, <code>status/+</code> e <code>ack/+</code>, guarda leituras e estado (online, lastSeen, observedState) e cria os 3 dispositivos de demonstra&#231;&#227;o com os IDs do simulador. O estado atual sai em <code>GET /devices</code> (n&#227;o se criou <code>/devices/status</code> &#224; parte). Testes em <code>backend/tests/test_mqtt.py</code>.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T100" data-area="Integração" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T100</strong> <span class="badge b-area">Integração</span><span class="badge b-P0">P0</span> <span class="task-title">DEMO interm&#233;dia: 3 exposi&#231;&#245;es e 10 fotografias</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Testar criar, editar, apagar e reorganizar fotos no Android e ver resultados no museu; recolher problemas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Sess&#227;o demonstr&#225;vel antes de 13/12.</li>
+      <li><strong>Prazo:</strong> 2026-12-13</li>
+    </ul>
+  </div>
+</section>
+<section class="sprint">
+  <h2>S5 — G&#233;meo digital e experi&#234;ncias XR (14–20 dez.)</h2>
+  <div class="task" data-id="T101" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T101</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Blender: alinhar zona g&#233;meo com exposi&#231;&#227;o f&#237;sica</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Modelar posi&#231;&#245;es 1:1 l&#243;gicas das 2–3 molduras e dispositivos, IDs e etiquetas, sem prometer correspond&#234;ncia de escala f&#237;sica exata.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Mapa f&#237;sico↔virtual documentado.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T102" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T102</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: criar painel de controlo da zona f&#237;sica</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> UI in-world ou overlay para temperatura medida, timestamp, disponibilidade, luz, ventila&#231;&#227;o e estados de comando.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Painel mostra dados da API.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T103" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T103</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: enviar comando via API</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Bot&#245;es comandam estado pretendido (set ON/OFF), enviam idempotencyKey/correlationId e aguardam resultado; n&#227;o usar toggle cego.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Comandos passam pelo backend e n&#227;o diretamente pelo MQTT.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T104" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T104</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: refletir s&#243; estados confirmados</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Mostrar A enviar/Confirmado/Falha/Offline, ilumina&#231;&#227;o virtual apenas ap&#243;s ack observado; temperatura nunca &#233; inventada.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Falha de comando n&#227;o altera falsamente o museu.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T105" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T105</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Unity: associar molduras reais e virtuais</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Criar interface para frameId↔physicalFrameId e atualiza&#231;&#227;o de foto impressa declarada manualmente.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Troca manual atualiza a moldura virtual correspondente.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T106" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T106</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Definir topologia MQTT definitiva</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> T&#243;picos commands/{deviceId}, status/{deviceId}, readings/{deviceId}, ack/{deviceId}; payload com commandId e timestamps.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Contrato versionado e validado.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+      <li><strong>Feito (2026-12-01):</strong> Topologia <code>museu/v1</code> definida em <code>contracts/v1.md</code> e implementada/testada em <code>backend/app/mqtt.py</code> e <code>iot/simulator.py</code>.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T107" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T107</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar m&#225;quina de estados de comando</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> requested→sent→confirmed/failed/timeout; confirma&#231;&#227;o de transporte ≠ confirma&#231;&#227;o f&#237;sica; persistir hist&#243;rico e tentativas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Sequ&#234;ncia coerente nos logs.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+      <li><strong>Em curso (2026-11-25):</strong> <code>requested</code> (broker indispon&#237;vel) → <code>sent</code> (broker aceitou) → <code>confirmed</code> (ack <code>applied</code> com estado observado igual ao pedido) / <code>failed</code> (<code>rejected</code> ou estado diferente) / <code>timeout</code> (ack <code>expired</code> ou sem ack at&#233; <code>expiresAt</code>, avaliado ao ler). <strong>Falta:</strong> hist&#243;rico de transi&#231;&#245;es e tentativas/reenvio.</li>
+    </ul>
+  </div>
+  <div class="task done" data-id="T108" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T108</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar deduplica&#231;&#227;o e idempot&#234;ncia</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Cada pedido inclui commandId, estado desejado e expira&#231;&#227;o; dispositivo ignora repetidos antigos e evita altern&#226;ncia amb&#237;gua.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Enviar repetido mant&#233;m mesmo estado.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+      <li><strong>Feito (2026-12-01):</strong> Idempot&#234;ncia por <code>commandId</code> na API (<code>backend/tests/test_api.py::test_commands_idempotent</code>) e deduplica&#231;&#227;o/expira&#231;&#227;o no simulador (<code>iot/simulator.py</code>, <code>iot/test_simulator.py</code>).</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T109" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T109</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Implementar resili&#234;ncia MQTT</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Reconnect, disponibilidade, heartbeat, timeout, leitura obsoleta e sincroniza&#231;&#227;o ap&#243;s restabelecer rede.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Offline aparece e volta a estado atual.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T110" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T110</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Expor endpoints de dispositivos e comandos</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> GET /devices, GET /readings/latest, POST /devices/{id}/commands, GET /commands/{id}; controlar permiss&#245;es.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Android e Unity usam a mesma fonte de verdade.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T111" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T111</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Associar molduras f&#237;sicas a quadros</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Persistir frame f&#237;sico, photoId impresso atual e altera&#231;&#227;o por utilizador; n&#227;o fingir dete&#231;&#227;o autom&#225;tica.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Associa&#231;&#227;o manual audit&#225;vel.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T112" data-area="TEI" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T112</strong> <span class="badge b-area">TEI</span><span class="badge b-P1">P1</span> <span class="task-title">Configurar intervalo remoto de leitura</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Endpoint/command com limites para periodicidade do sensor, valida&#231;&#227;o de intervalos e registo de mudan&#231;as.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Configura&#231;&#227;o segura e auditada.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T113" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T113</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Compose: criar ecr&#227; Dispositivos</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Mostrar temperatura, data da &#250;ltima leitura, estado da luz/ventoinha e disponibilidade.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Interface sincronizada com backend.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T114" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T114</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Compose: implementar controlo e feedback</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Enviar estado desejado via API, mostrar pending/confirmed/failed, bloquear quando offline sem fingir sucesso.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Bot&#245;es respeitam ack real.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T115" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T115</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Compose: criar ecr&#227; de associa&#231;&#227;o f&#237;sica</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Selecionar moldura f&#237;sica 1–3, foto impressa atual e confirmar troca manual com data.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Troca refletida no Unity.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T116" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T116</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Validar integra&#231;&#227;o Unity as a Library final</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Revisar Gradle modules, AndroidManifest, minSdk, namespaces, conflitos de depend&#234;ncias, ciclo de vida e deep link/Intent de abertura.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Build Android unificado reproduz&#237;vel.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T117" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T117</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Passar dados da app ao Unity com contrato est&#225;vel</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Passar IDs e token de sess&#227;o por mecanismo seguro; usar bridge Java/Kotlin↔C# ou REST comum sem expor segredos em logs.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Museu abre exposi&#231;&#227;o da sess&#227;o correta.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T118" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T118</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Gerir sa&#237;da e retorno de Unity para Compose</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Garantir tecla Back, unload, reinst&#226;ncia, orienta&#231;&#227;o e mem&#243;ria; preservar state ViewModel sem duplicar processos.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> 10 transi&#231;&#245;es sem crash e sem perda de dados.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T119" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T119</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">AR: configurar AR Foundation e ARCore</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Instalar pacotes compat&#237;veis, permiss&#245;es, c&#226;mara, XR Origin/AR Session; testar dete&#231;&#227;o de planos no Android real.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Plano detetado no smartphone compat&#237;vel.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T120" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T120</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">AR: colocar quadro numa parede real</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Raycast sobre plano vertical, instanciar modelo de moldura, ajustar posi&#231;&#227;o/escala/rota&#231;&#227;o, mostrar foto escolhida.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Quadro virtual ancorado numa parede real.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T121" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T121</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">AR: validar comportamento sem suporte</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Mostrar mensagem adequada se ARCore/servi&#231;os n&#227;o dispon&#237;veis; impedir falha silenciosa.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Fallback UX e registo de dispositivo.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T122" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T122</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">RV: selecionar visor e runtime real</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Identificar equipamento OpenXR ou alternativa permitida; testar amostra XR antes de prometer vers&#227;o final.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Prova de compatibilidade ou limita&#231;&#227;o documentada.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+      <li><strong>Em curso (2026-11-26):</strong> Escolhido telem&#243;vel + &#243;culos tipo Cardboard (decis&#227;o do grupo), sem runtime XR: <code>VrMode.cs</code> faz ecr&#227; dividido (2 c&#226;maras, 64 mm entre olhos, FOV 85&#176;) e cabe&#231;a pelo girosc&#243;pio, em paisagem e ecr&#227; inteiro. Abre pela app (&quot;Visitar em RV (&#243;culos)&quot;, extra <code>vr</code>), pelo bot&#227;o &quot;Modo RV&quot; ou pelo Menu do comando. Limita&#231;&#227;o: sem corre&#231;&#227;o da distor&#231;&#227;o das lentes nem perfil do visor (Cardboard XR Plugin se fizer falta). <strong>Falta:</strong> prova nos &#243;culos reais.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T123" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T123</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">RV: criar visita delimitada e confort&#225;vel</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Configurar XR Origin e input apropriado ao visor, teleporte/locomo&#231;&#227;o confort&#225;vel, painel do quadro e sa&#237;da f&#225;cil.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Visita de uma exposi&#231;&#227;o em RV test&#225;vel.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+      <li><strong>Em curso (2026-11-26):</strong> Input: comando Xbox por Bluetooth (<code>Pad.cs</code>, Input System 1.20) ou outro telem&#243;vel como comando (<code>RemotePad.cs</code>/<code>RemoteServer.cs</code>: servidor HTTP na rede local, porta 47615, link com token para partilhar; p&#225;gina <code>Resources/remote.html</code> com 2 joysticks, A/B/RV/Recentrar e aviso para p&#244;r o telem&#243;vel-comando na horizontal; autoverifica&#231;&#227;o <code>RemoteServerCheck.Run</code>). Velocidade 3 m/s (2,2 m/s em RV, conforto), viragem aos saltos de 30&#176;, recentrar, ret&#237;cula. Sa&#237;da f&#225;cil: B/recuar fecha painel → sai do RV → volta &#224; app. Servidor confirmado no Samsung A55 pela Wi-Fi depois de pedir <code>ACCESS_LOCAL_NETWORK</code> (Android 17); a app avisa se o telem&#243;vel do museu estiver a fazer hotspot (bloqueio por confirmar com a permiss&#227;o dada). Link &#250;nico: bot&#227;o &quot;Partilhar link do comando&quot; em Exposi&#231;&#245;es, token guardado na app. <strong>Falta:</strong> visita completa com o 2.&#186; telem&#243;vel e com comando Xbox real.</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T124" data-area="RVA" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T124</strong> <span class="badge b-area">RVA</span><span class="badge b-P1">P1</span> <span class="task-title">RV: testar seguran&#231;a e conforto</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Confirmar framerate, desconforto, altura, colis&#245;es e possibilidade de interrup&#231;&#227;o; n&#227;o bloquear visita sem visor.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Check de usabilidade no hardware real.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T125" data-area="Integração" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T125</strong> <span class="badge b-area">Integração</span><span class="badge b-P0">P0</span> <span class="task-title">DEMO 2: f&#237;sica e virtual sincronizadas</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Mostrar 2–3 molduras, sensor real, luz/ventoinha control&#225;veis, estados confirmados no museu e app Android.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> V&#237;deo ponta a ponta e logs de comando.</li>
+      <li><strong>Prazo:</strong> 2026-12-20</li>
+    </ul>
+  </div>
+</section>
+<section class="sprint">
+  <h2>S6 — Testes, seguran&#231;a e otimiza&#231;&#227;o (21–27 dez.)</h2>
+  <div class="task" data-id="T126" data-area="Testes" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T126</strong> <span class="badge b-area">Testes</span><span class="badge b-P0">P0</span> <span class="task-title">Montar conjunto de testes ponta a ponta</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Cenarios: importa&#231;&#227;o, an&#225;lise, corre&#231;&#227;o, ficha, CRUD exposi&#231;&#245;es, mudan&#231;a de moldura, comando IoT e regresso da cena.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Matriz com resultados e evid&#234;ncias.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T127" data-area="Testes" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T127</strong> <span class="badge b-area">Testes</span><span class="badge b-P0">P0</span> <span class="task-title">Testar autoriza&#231;&#227;o e separa&#231;&#227;o de dados</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Acesso a imagens de outro utilizador, tokens expirados, permiss&#245;es de comando e URIs protegidas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Testes negativos passam sem fuga de dados.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T128" data-area="Testes" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T128</strong> <span class="badge b-area">Testes</span><span class="badge b-P0">P0</span> <span class="task-title">Testar falhas de rede e temporiza&#231;&#245;es</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Desligar Wi-Fi durante upload, infer&#234;ncia, consulta Unity, MQTT e controlo; tratar stale, retry e timeout.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Erros apresentados corretamente e app recupera.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T129" data-area="Testes" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T129</strong> <span class="badge b-area">Testes</span><span class="badge b-P0">P0</span> <span class="task-title">Medir lat&#234;ncia e fiabilidade IoT</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Enviar 100 comandos/atuador quando vi&#225;vel, contabilizar confirma&#231;&#245;es, tempo pedido→ack→reflexo visual, percentil 95 e falhas.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Tabela de medi&#231;&#245;es com logs datados.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T130" data-area="Testes" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T130</strong> <span class="badge b-area">Testes</span><span class="badge b-P0">P0</span> <span class="task-title">Medir desempenho Android/Unity</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Testar no hardware da equipa com muitas fotografias: FPS, RAM, arranque, texturas e 10 aberturas/fechos do Unity.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Registo de performance e corre&#231;&#245;es priorit&#225;rias.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T131" data-area="Testes" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T131</strong> <span class="badge b-area">Testes</span><span class="badge b-P0">P0</span> <span class="task-title">Validar imagens e privacidade</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Remo&#231;&#227;o de foto elimina miniatura/derivados associados, evita fotos pessoais em treino e minimiza metadados EXIF/localiza&#231;&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Prova de exclus&#227;o e fluxo de consentimento.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T132" data-area="Testes" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T132</strong> <span class="badge b-area">Testes</span><span class="badge b-P0">P0</span> <span class="task-title">Executar avalia&#231;&#227;o final de modelos</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Test set independente, matriz de confus&#227;o, macro-F1, tamanho, lat&#234;ncia total upload→sugest&#227;o e erros t&#237;picos.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> M&#233;tricas reais reproduz&#237;veis.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T133" data-area="Testes" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T133</strong> <span class="badge b-area">Testes</span><span class="badge b-P1">P1</span> <span class="task-title">Preparar teste explorat&#243;rio de utilizadores</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Comparar galeria vs museu em tarefas equivalentes, contrabalan&#231;ar ordem e registar dura&#231;&#227;o, erros e coment&#225;rios.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Protocolo e consentimento claros.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T134" data-area="Testes" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T134</strong> <span class="badge b-area">Testes</span><span class="badge b-P1">P1</span> <span class="task-title">Realizar sess&#245;es com utilizadores dispon&#237;veis</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Meta do artigo: 12–18 adultos se exequ&#237;vel; caso n&#227;o seja, registar amostra real e limita&#231;&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Tabela anonimizada com observa&#231;&#245;es reais.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T135" data-area="RVA" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T135</strong> <span class="badge b-area">RVA</span><span class="badge b-P0">P0</span> <span class="task-title">Otimizar &#250;ltimos assets Blender/Unity</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Corrigir geometria pesada, materiais, draw calls, occlusion/frustum e tamanhos de texturas; manter vers&#227;o final rastre&#225;vel.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Build final est&#225;vel no dispositivo.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T136" data-area="DDM" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T136</strong> <span class="badge b-area">DDM</span><span class="badge b-P0">P0</span> <span class="task-title">Rever fluxos de erro e acessibilidade</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Rota&#231;&#227;o, background/resume, permiss&#245;es de Photo Picker, teclado, estados de carregamento e dimens&#245;es de ecr&#227;.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Problemas P0 corrigidos.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T137" data-area="TEI" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T137</strong> <span class="badge b-area">TEI</span><span class="badge b-P0">P0</span> <span class="task-title">Testar restabelecimento de estado IoT</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Reiniciar broker/dispositivo e enviar comandos duplicados ou tardios; distinguir &#250;ltimo estado confirmado de leitura atual.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> N&#227;o reporta sucesso inexistente.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T138" data-area="Integração" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T138</strong> <span class="badge b-area">Integração</span><span class="badge b-P0">P0</span> <span class="task-title">Ensaio geral com checklist de demonstra&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Fazer fluxo completo com configura&#231;&#227;o limpa, grava&#231;&#227;o e plano de fallback quando algum equipamento n&#227;o est&#225; dispon&#237;vel.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Demo execut&#225;vel por outro colega.</li>
+      <li><strong>Prazo:</strong> 2026-12-27</li>
+    </ul>
+  </div>
+</section>
+<section class="sprint">
+  <h2>S7 — Documenta&#231;&#227;o e release (28 dez.–3 jan.)</h2>
+  <div class="task" data-id="T139" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T139</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Congelar funcionalidades at&#233; 02/01</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Resolver bugs cr&#237;ticos antes da release; n&#227;o introduzir novas depend&#234;ncias ou grandes mudan&#231;as de stack.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Tag release-candidate criada.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T140" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T140</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Preparar documenta&#231;&#227;o de arquitetura real</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Diagrama atualizado, responsabilidades das UCs, entidades, sincroniza&#231;&#227;o, API, MQTT, Blender→Unity e Android→Unity.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Documento de arquitetura corresponde ao c&#243;digo.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T141" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T141</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Preparar README e guia de instala&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Vers&#245;es de Android Studio/Unity/Blender/Python, comandos de backend e MQTT, BD, build APK, configura&#231;&#227;o do ESP32 e demonstra&#231;&#227;o.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Colega reproduz a instala&#231;&#227;o.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T142" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T142</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Organizar ficheiros e artefactos</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Entregar fontes .blend, FBX, projeto Unity, Kotlin/Compose, backend, scripts/modelos IA, firmware, migra&#231;&#245;es e exemplos sem segredos.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Reposit&#243;rio limpo e completo.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T143" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T143</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Finalizar relat&#243;rio(s) exigidos</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Objetivos, estado da arte, decis&#245;es, implementa&#231;&#227;o real, resultados, limita&#231;&#245;es e trabalho de cada UC; seguir modelos oficiais.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Relat&#243;rio(s) revistos pela equipa.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T144" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T144</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Criar diagramas finais e provas</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Diagrama componentes, sequ&#234;ncia foto→IA→museu, ciclo IoT, ER/DB, capturas Blender/Unity/Compose e fotos do prot&#243;tipo.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Evid&#234;ncias leg&#237;veis com legendas.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T145" data-area="Geral" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T145</strong> <span class="badge b-area">Geral</span><span class="badge b-P1">P1</span> <span class="task-title">Preparar compara&#231;&#227;o de tecnologias</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Justificar Unity vs Godot/SceneView, servidor vs mobile inference, MQTT vs HTTP polling, Blender FBX vs GLB.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Tabela de op&#231;&#245;es e trade-offs.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T146" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T146</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Consolidar resultados de avalia&#231;&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Separar metas propostas de resultados realmente observados; apresentar tabelas, m&#233;todos, dispositivos e tamanhos de amostra.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> M&#233;tricas verificadas e limites expl&#237;citos.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T147" data-area="Geral" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T147</strong> <span class="badge b-area">Geral</span><span class="badge b-P1">P1</span> <span class="task-title">Elaborar v&#237;deo e slides, se exigidos</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Narrativa curta: problema → app → classifica&#231;&#227;o → museu → g&#233;meo digital → RV/RA → resultados.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Demonstra&#231;&#227;o alinhada com rubrica.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T148" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T148</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Preparar release em instala&#231;&#227;o limpa</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Executar builds, Docker Compose, arranque do IoT, APK e smoke test de uma foto sem depender do PC original.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Guia seguido num ambiente limpo.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T149" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T149</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Criar c&#243;pias de seguran&#231;a e pacotes de submiss&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> ZIP com ficheiros necess&#225;rios, git tag, hashes ou listagem de ficheiros, backup BD fict&#237;cia, backups JSON da checklist.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Pacotes guardados em dois locais.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T150" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T150</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Confirmar requisitos de entrega por UC</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Conferir formatos, nomes, anexos, link reposit&#243;rio, v&#237;deo, apresenta&#231;&#227;o e datas/horas nas plataformas oficiais.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Quatro checklists de entrega aprovadas.</li>
+      <li><strong>Prazo:</strong> 2027-01-03</li>
+    </ul>
+  </div>
+</section>
+<section class="sprint">
+  <h2>S8 — Verifica&#231;&#227;o e entrega (4–5 jan.)</h2>
+  <div class="task" data-id="T151" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T151</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Executar smoke test a 04/01</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Testar arranque backend/app/Unity, importar uma foto, classificar, confirmar, mostrar quadro, temperatura e um comando f&#237;sico.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Prova de funcionamento final.</li>
+      <li><strong>Prazo:</strong> 2027-01-05</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T152" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T152</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Rever ficheiros e links de submiss&#227;o</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Abrir ZIPs/PDFs/APK, verificar permiss&#245;es, links de reposit&#243;rio e credenciais de demonstra&#231;&#227;o n&#227;o sens&#237;veis.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Sem ficheiros vazios ou links partidos.</li>
+      <li><strong>Prazo:</strong> 2027-01-05</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T153" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T153</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Submeter todos os entreg&#225;veis at&#233; 05/01</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Entregar nas plataformas de cada UC dentro da hora estabelecida, com margem para falhas de rede.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Submiss&#245;es registadas.</li>
+      <li><strong>Prazo:</strong> 2027-01-05</li>
+    </ul>
+  </div>
+  <div class="task" data-id="T154" data-area="Geral" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T154</strong> <span class="badge b-area">Geral</span><span class="badge b-P0">P0</span> <span class="task-title">Guardar comprovativos de entrega</span></span></label>
+    <ul class="sub">
+      <li><strong>Passos:</strong> Fazer screenshot/guardar recibos e partilhar confirma&#231;&#227;o com a equipa.</li>
+      <li><strong>Aceita&#231;&#227;o:</strong> Comprovativos em pasta docs/delivery.</li>
+      <li><strong>Prazo:</strong> 2027-01-05</li>
+    </ul>
+  </div>
+</section>
+<script>
+(() => {
+  const KEY = 'museu_checklist_v1';
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  const tasks = [...document.querySelectorAll('.task')];
+  const q = document.getElementById('q'), fStatus = document.getElementById('fStatus'), fArea = document.getElementById('fArea'), fPrio = document.getElementById('fPrio'), countTxt = document.getElementById('countTxt'), prog = document.getElementById('prog');
+  function syncStats() {
+    const total = tasks.length, done = tasks.filter(t => t.querySelector('input').checked).length;
+    countTxt.textContent = `${done}/${total} (${Math.round(done/total*100)}%)`;
+    prog.max = total; prog.value = done;
+  }
+  function applyFilters() {
+    const term = q.value.trim().toLowerCase(), st = fStatus.value, ar = fArea.value, pr = fPrio.value;
+    tasks.forEach(t => {
+      const isDone = t.querySelector('input').checked;
+      const ok = (st === 'all' || (st === 'done' ? isDone : !isDone)) && (ar === 'all' || t.dataset.area === ar) && (pr === 'all' || t.dataset.prio === pr) && (!term || t.textContent.toLowerCase().includes(term));
+      t.classList.toggle('hidden', !ok);
+    });
+    document.querySelectorAll('.sprint').forEach(s => s.classList.toggle('hidden', !s.querySelector('.task:not(.hidden)')));
+  }
+  tasks.forEach(t => {
+    const id = t.dataset.id, cb = t.querySelector('input');
+    if (id in saved) { cb.checked = saved[id]; t.classList.toggle('done', cb.checked); }
+    cb.addEventListener('change', () => { t.classList.toggle('done', cb.checked); saved[id] = cb.checked; localStorage.setItem(KEY, JSON.stringify(saved)); syncStats(); applyFilters(); });
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    localStorage.removeItem(KEY); Object.keys(saved).forEach(k => delete saved[k]);
+    tasks.forEach(t => { const cb = t.querySelector('input'); cb.checked = cb.dataset.orig === '1'; t.classList.toggle('done', cb.checked); });
+    syncStats(); applyFilters();
+  });
+  [q, fStatus, fArea, fPrio].forEach(el => el.addEventListener('input', applyFilters));
+  syncStats();
+})();
+</script>
+</body>
+</html>

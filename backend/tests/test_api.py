@@ -88,6 +88,9 @@ def test_patch_labels_and_version():
     # filtro por etiqueta só usa categorias confirmadas
     assert len(client.get(f"{API}/photos", params={"label": "familia"}).json()) == 1
     assert client.get(f"{API}/photos", params={"label": "praia"}).json() == []
+    # pesquisa por título (?q=) insensível a maiúsculas
+    assert len(client.get(f"{API}/photos", params={"q": "prai"}).json()) == 1
+    assert client.get(f"{API}/photos", params={"q": "inexistente"}).json() == []
 
 
 def test_delete_photo_removes_files():
@@ -111,6 +114,25 @@ def test_exhibition_flow():
     assert client.delete(f"{API}/exhibitions/{ex['id']}/photos/{a}").status_code == 204
     assert client.delete(f"{API}/exhibitions/{ex['id']}").status_code == 204
     assert client.get(f"{API}/photos/{b}").status_code == 200  # fotos ficam na coleção
+
+
+def test_collection_reorder_persists():
+    p1 = upload().json()["id"]
+    p2 = upload().json()["id"]
+    p3 = upload().json()["id"]
+
+    # Ordem invertida gravada no backend via PUT /photos/order
+    r = client.put(f"{API}/photos/order", json={"photoIds": [p1, p3, p2]})
+    assert r.status_code == 200, r.text
+    assert [p["id"] for p in r.json()] == [p1, p3, p2]
+    assert [p["position"] for p in r.json()] == [0, 1, 2]
+
+    # GET /photos seguinte mantém exatamente a ordem persistida
+    listed = client.get(f"{API}/photos").json()
+    assert [p["id"] for p in listed] == [p1, p3, p2]
+
+    # ID inexistente devolve 404
+    assert client.put(f"{API}/photos/order", json={"photoIds": [str(uuid.uuid4())]}).status_code == 404
 
 
 def test_not_found_and_validation():

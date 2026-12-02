@@ -1,6 +1,7 @@
 package pt.ipleiria.museuvirtual.data
 
 import kotlinx.coroutines.runBlocking
+import okhttp3.MultipartBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -98,7 +99,7 @@ class LocalCollectionCacheTest {
 
         override suspend fun health() = HealthDto("ok")
 
-        override suspend fun listPhotos(exhibitionId: String?, label: String?): List<PhotoDto> {
+        override suspend fun listPhotos(exhibitionId: String?, label: String?, titleQuery: String?): List<PhotoDto> {
             listPhotosCalls++
             if (shouldFail) throw IOException("Sem rede")
             return listOf(
@@ -116,12 +117,21 @@ class LocalCollectionCacheTest {
                     thumbnailUrl = "/api/v1/photos/remote-1/thumbnail",
                     labels = listOf(LabelDto("História", confirmed = true)),
                     exhibitionIds = listOf("ex-remota"),
+                    position = 0,
                     version = 1,
                     createdAt = "2026-12-01T12:00:00Z",
                     updatedAt = "2026-12-01T12:00:00Z",
                 ),
             )
         }
+
+        override suspend fun reorderPhotos(body: PhotoOrderInDto): List<PhotoDto> = listPhotos()
+
+        override suspend fun uploadPhoto(file: MultipartBody.Part): PhotoDto = listPhotos().first()
+
+        override suspend fun analyzePhoto(id: String): AnalysisTaskDto = AnalysisTaskDto(taskId = "t-1", status = "done", labels = emptyList(), modelVersion = "m-1")
+
+        override suspend fun getAnalysis(taskId: String): AnalysisTaskDto = AnalysisTaskDto(taskId = taskId, status = "done", labels = emptyList(), modelVersion = "m-1")
 
         override suspend fun getPhoto(id: String): PhotoDto = listPhotos().first()
 
@@ -143,6 +153,16 @@ class LocalCollectionCacheTest {
                 ),
             )
         }
+
+        override suspend fun createExhibition(body: ExhibitionInDto): ExhibitionDto = listExhibitions().first()
+
+        override suspend fun updateExhibition(id: String, body: ExhibitionUpdateDto): ExhibitionDto = listExhibitions().first()
+
+        override suspend fun deleteExhibition(id: String) = Unit
+
+        override suspend fun putExhibitionPhoto(exhibitionId: String, photoId: String, body: PositionInDto): ExhibitionDto = listExhibitions().first()
+
+        override suspend fun removeExhibitionPhoto(exhibitionId: String, photoId: String) = Unit
 
         override suspend fun listDevices(): List<DeviceDto> = emptyList()
     }

@@ -1,10 +1,13 @@
 # Museu Virtual Pessoal — Checklist (atualizada)
 
-Exportado em 18/11/2026, 16:10:33. Concluídas: 40/154. Última atualização: 01/12/2026.
+Exportado em 18/11/2026, 16:10:33. Concluídas: 51/154. Última atualização: 02/12/2026.
 PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
 > Prioridade P0 = bloqueante; P1 = importante; P2 = extra.
 
 ## Registo de progresso
+
+### 2026-12-02
+- **Feito:** T016 (mapa de navegação completo em `docs/android-navigation-map.md` e em `MuseuApp.kt` + `NavigationMapScreens.kt` com os 8 ecrãs: Início, Coleção, Nova Fotografia, Editar Ficha, Exposições, Museu, Controlo e Definições, todos navegáveis com dados fictícios e estados `Loading`/`Error`/`Empty`/`Content`; `testDebugUnitTest` e `assembleDebug` a passar).
 
 ### 2026-12-01
 - **Feito:** T046, T047 (cliente HTTP/HTTPS Retrofit + OkHttp com cache HTTP em disco, Coil 2.7 com cache de miniaturas em memória/disco e cache local simples em JSON para fichas/exposições com TTL de 60s; `testDebugUnitTest` a passar).
@@ -114,10 +117,11 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Aceitação:** Imagem escolhida e mostrada no Compose.
   - **Prazo:** 2026-11-22
   - **Feito (2026-11-25):** `app-android/app/src/main/java/pt/ipleiria/museuvirtual/ui/NewPhotoScreen.kt`: `PickVisualMedia.ImageOnly`, sem permissões; imagem 4000×3000 aberta reduzida (≤ 1600 px) e mostrada. Prova em `docs/evidencias/2026-11-25-photo-picker.png`. Limites do Uri (leitura temporária, copiar antes do upload) em `app-android/README.md`.
-- [ ] **T016 · DDM · P1** — Desenhar mapa de navegação
+- [x] **T016 · DDM · P1** — Desenhar mapa de navegação
   - **Passos:** Ecrãs Início, Coleção, Nova Fotografia, Editar Ficha, Exposições, Museu, Definições e Controlo; estados loading/erro/vazio.
   - **Aceitação:** Fluxo navegável com dados fictícios.
   - **Prazo:** 2026-11-22
+  - **Feito (2026-12-02):** Mapa documentado em `docs/android-navigation-map.md` e implementado em `ui/MuseuApp.kt` + `ui/NavigationMapScreens.kt` com 8 rotas (`inicio`, `colecao`, `nova`, `ficha/{id}`, `exposicoes`, `museu`, `controlo`, `definicoes`), 5 separadores inferiores com preservação de estado e estados `Loading`/`Error`/`Empty`/`Content` com dados fictícios (`FakePhotoRepository` + `DEFAULT_DEVICES`). Validado em `NavigationMapTest` (`testDebugUnitTest` + `assembleDebug`).
 - [ ] **T017 · AAP · P0** — Definir problema de classificação
   - **Passos:** Escolher 4–8 categorias visuais provisórias como praia, floresta e edifício; separar rótulos visuais de exposições pessoais como Família.
   - **Aceitação:** Lista de classes e critérios de rotulagem.
@@ -353,30 +357,36 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Abrir, suspender, retomar e fechar Unity repetidamente; gerir estados/áudio/orientação/tecla Back.
   - **Aceitação:** 10 ciclos sem crash nem estado perdido.
   - **Prazo:** 2026-12-06
-- [ ] **T065 · DDM · P0** — Implementar upload multipart real
+- [x] **T065 · DDM · P0** — Implementar upload multipart real
   - **Passos:** Usar ContentResolver para obter stream do Uri e enviar imagem por multipart com feedback de progresso; lidar com cancelamento.
   - **Aceitação:** Imagem nova aparece no backend.
   - **Prazo:** 2026-12-06
-- [ ] **T066 · DDM · P0** — Integrar endpoint de análise da IA
+  - **Feito (2026-12-02):** `data/MultipartUpload.kt`: `ContentResolverPhotoStreamOpener` lê o `Uri` (nome, MIME, tamanho) e `StreamingMultipartRequestBody` envia em blocos de 8 KiB com progresso (`UploadProgress`) e cancelamento (`InterruptedIOException`); `NewPhotoScreen` mostra barra de progresso e "Cancelar envio". Logger HTTP só com cabeçalhos em multipart. Testes em `MultipartUploadTest`.
+- [x] **T066 · DDM · P0** — Integrar endpoint de análise da IA
   - **Passos:** POST /photos/{id}/analyze; aceitar taskId e consultar estado até receber categorias/scores/versão do modelo.
   - **Aceitação:** UI exibe resposta real de IA.
   - **Prazo:** 2026-12-06
-- [ ] **T067 · DDM · P0** — Implementar revisão de etiquetas
+  - **Feito (2026-12-02):** `POST /photos/{id}/analyze` + polling de `GET /analysis/{taskId}` (`pending`/`running`/`done`/`failed`, 1 s, máx. 30 tentativas) em `CachedPhotoRepository.analyzePhoto`; ficha mostra estado, `taskId`, versão do modelo e permite cancelar/repetir. Testes em `AiAnalysisTest`.
+- [x] **T067 · DDM · P0** — Implementar revisão de etiquetas
   - **Passos:** Permitir aceitar/rejeitar/editar sugestões e não mostrar confiança como certeza; bloquear gravação de fichas incompletas.
   - **Aceitação:** Categorias humanas ficam distintas das candidatas.
   - **Prazo:** 2026-12-06
-- [ ] **T068 · DDM · P0** — Guardar e editar ficha no backend
+  - **Feito (2026-12-02):** `domain/LabelReview` (aceitar/rejeitar/editar/adicionar); sugestões IA separadas das categorias da ficha ("aceite (IA)" vs "humana"); score só como relevância qualitativa, nunca percentagem; `CardRules` bloqueia gravação com sugestões pendentes ou análise em curso.
+- [x] **T068 · DDM · P0** — Guardar e editar ficha no backend
   - **Passos:** PUT/PATCH foto com título, memória, tags confirmadas, exposição; mostrar sucesso/erro e garantir consistência.
   - **Aceitação:** Atualizar ficha sobrevive a reinício da app.
   - **Prazo:** 2026-12-06
-- [ ] **T069 · DDM · P0** — Criar grelha de coleção com Coil
+  - **Feito (2026-12-02):** `saveCard` faz `PATCH /photos/{id}` (título, descrição, memória, etiquetas confirmadas) e sincroniza exposições (`PUT`/`DELETE /exhibitions/{id}/photos/{photoId}`), resolvendo exposições locais para UUID; mensagens de sucesso/erro na ficha e cache local atualizada. Testes em `SaveCardRemoteTest`.
+- [x] **T069 · DDM · P0** — Criar grelha de coleção com Coil
   - **Passos:** Mostrar miniaturas, filtros simples por categoria/exposição, abrir detalhe e eliminar quando autorizado.
   - **Aceitação:** Fotos do backend visíveis e editáveis.
   - **Prazo:** 2026-12-06
-- [ ] **T070 · DDM · P0** — Criar botão Entrar no Museu com contexto
+  - **Feito (2026-12-02):** `CollectionScreen`: grelha com miniaturas Coil (`thumbnailUri`), filtros por exposição e categoria confirmada, abrir ficha e eliminar no servidor com confirmação (`DELETE /photos/{id}`). Testes em `CollectionGridAndDeleteTest`.
+- [x] **T070 · DDM · P0** — Criar botão Entrar no Museu com contexto
   - **Passos:** Passar exhibitionId/user/session de forma definida ao Unity; não transmitir fotografia em memória se a API resolver por IDs.
   - **Aceitação:** Cena abre na exposição certa.
   - **Prazo:** 2026-12-06
+  - **Feito (2026-12-02):** `ui/MuseumLaunchContext.kt`: "Entrar no Museu" passa ao Unity só `exhibitionId`, `exhibitionIds`, `userId`, `sessionToken`, `apiBaseUrl` (+ JSON `museumContext`), sem imagens em memória; token nunca em logs (`toRedactedLogSummary`). Testes em `MuseumLaunchContextTest`.
 - [ ] **T071 · AAP · P0** — Guardar artefactos do modelo e metadados
   - **Passos:** Exportar modelo escolhido provisoriamente, classes, preprocessamento e modelVersion; evitar treinar com fotos de utilizadores por omissão.
   - **Aceitação:** Um artefacto reprodutível e versionado.
@@ -444,18 +454,21 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Ajustar intensidade, sombras/baked lights, cor das paredes e legibilidade das fotografias; testar FPS real.
   - **Aceitação:** Estética final sem travagens significativas.
   - **Prazo:** 2026-12-13
-- [ ] **T087 · DDM · P0** — CRUD de exposições em Compose
+- [x] **T087 · DDM · P0** — CRUD de exposições em Compose
   - **Passos:** Criar, renomear, listar e apagar exposições; associar/desassociar fotos sem duplicar ficheiros.
   - **Aceitação:** Exposições refletidas no Unity.
   - **Prazo:** 2026-12-13
-- [ ] **T088 · DDM · P0** — Reorganizar ordem da coleção
+  - **Feito (2026-12-02):** `ManageExhibitionsScreen`: criar, listar, renomear/editar descrição e apagar exposições (fotos mantêm-se), associar/desassociar fotos por ID sem duplicar ficheiros (`POST`/`PATCH`/`DELETE /exhibitions`). Testes em `ExhibitionsCrudTest`. **Falta:** confirmar reflexo no Unity (T059/T084).
+- [x] **T088 · DDM · P0** — Reorganizar ordem da coleção
   - **Passos:** Permitir escolher ordem de apresentação de fotos ou posição lógica de slot, gravada no backend.
   - **Aceitação:** Ordem estável após reinício.
   - **Prazo:** 2026-12-13
-- [ ] **T089 · DDM · P1** — Pesquisa e filtros básicos
+  - **Feito (2026-12-02):** Backend: coluna `photos.position` (migração `a81f3b72c910_add_photo_position.py`) e `PUT /photos/order`; app: modo "Ordenar" na coleção e "Slots" por exposição (`position` em `PUT /exhibitions/{id}/photos/{photoId}`), persistido no servidor e na cache. Testes em `CollectionReorderTest` e `backend/tests/test_api.py`.
+- [x] **T089 · DDM · P1** — Pesquisa e filtros básicos
   - **Passos:** Pesquisar por título e filtrar por categoria confirmada ou exposição; não incluir pesquisa semântica como requisito inicial.
   - **Aceitação:** Encontrar foto por título e categoria.
   - **Prazo:** 2026-12-13
+  - **Feito (2026-12-02):** Pesquisa por título (sem acentos/maiúsculas) e filtros por categoria confirmada e exposição (`domain/CollectionFilter`); API aceita `q`, `label`, `exhibition_id` em `GET /photos`. Sem pesquisa semântica.
 - [ ] **T090 · DDM · P1** — Melhorar UX e acessibilidade da ficha
   - **Passos:** Textos legíveis, estados sem rede, validações e navegação acessível; confirmar tamanho de miniaturas.
   - **Aceitação:** Percurso realizável sem instruções externas.

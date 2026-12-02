@@ -3,6 +3,7 @@ package pt.ipleiria.museuvirtual.data
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import okhttp3.Cache
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import pt.ipleiria.museuvirtual.BuildConfig
@@ -12,7 +13,11 @@ import retrofit2.create
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.io.File
@@ -27,7 +32,21 @@ interface MuseuApi {
     suspend fun listPhotos(
         @Query("exhibition_id") exhibitionId: String? = null,
         @Query("label") label: String? = null,
+        @Query("q") titleQuery: String? = null,
     ): List<PhotoDto>
+
+    @PUT("photos/order")
+    suspend fun reorderPhotos(@Body body: PhotoOrderInDto): List<PhotoDto>
+
+    @Multipart
+    @POST("photos")
+    suspend fun uploadPhoto(@Part file: MultipartBody.Part): PhotoDto
+
+    @POST("photos/{id}/analyze")
+    suspend fun analyzePhoto(@Path("id") id: String): AnalysisTaskDto
+
+    @GET("analysis/{taskId}")
+    suspend fun getAnalysis(@Path("taskId") taskId: String): AnalysisTaskDto
 
     @GET("photos/{id}")
     suspend fun getPhoto(@Path("id") id: String): PhotoDto
@@ -40,6 +59,31 @@ interface MuseuApi {
 
     @GET("exhibitions")
     suspend fun listExhibitions(): List<ExhibitionDto>
+
+    @POST("exhibitions")
+    suspend fun createExhibition(@Body body: ExhibitionInDto): ExhibitionDto
+
+    @PATCH("exhibitions/{id}")
+    suspend fun updateExhibition(
+        @Path("id") id: String,
+        @Body body: ExhibitionUpdateDto,
+    ): ExhibitionDto
+
+    @DELETE("exhibitions/{id}")
+    suspend fun deleteExhibition(@Path("id") id: String)
+
+    @PUT("exhibitions/{exhibitionId}/photos/{photoId}")
+    suspend fun putExhibitionPhoto(
+        @Path("exhibitionId") exhibitionId: String,
+        @Path("photoId") photoId: String,
+        @Body body: PositionInDto,
+    ): ExhibitionDto
+
+    @DELETE("exhibitions/{exhibitionId}/photos/{photoId}")
+    suspend fun removeExhibitionPhoto(
+        @Path("exhibitionId") exhibitionId: String,
+        @Path("photoId") photoId: String,
+    )
 
     @GET("devices")
     suspend fun listDevices(): List<DeviceDto>
@@ -67,6 +111,16 @@ object ApiClient {
         val logging = HttpLoggingInterceptor().apply {
             level = if (isDebug) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
         }
+        val selectiveLogging = okhttp3.Interceptor { chain ->
+            val req = chain.request()
+            // Não ler corpos multipart no logger para preservar o streaming e o progresso real de upload (T065).
+            val isMultipart = req.body?.contentType()?.type.equals("multipart", ignoreCase = true)
+            if (isMultipart && isDebug) {
+                HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.HEADERS }.intercept(chain)
+            } else {
+                logging.intercept(chain)
+            }
+        }
         return OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -76,7 +130,7 @@ object ApiClient {
                     cache(Cache(cacheDir, cacheMaxBytes))
                 }
             }
-            .addInterceptor(logging)
+            .addInterceptor(selectiveLogging)
             .build()
     }
 

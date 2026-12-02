@@ -28,13 +28,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +52,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,7 +87,7 @@ fun decodeUri(context: Context, uri: Uri, maxPx: Int): Triple<ImageBitmap, Int, 
     null
 }
 
-/** Miniatura ou imagem (`content://`, `file://` ou `http(s)://`) com cache em memória e disco via Coil (T047). */
+/** Miniatura ou imagem (`content://`, `file://` ou `http(s)://`) com cache em memória e disco via Coil e estados de carga/erro (T047/T069). */
 @Composable
 fun UriImage(uri: String, modifier: Modifier = Modifier, maxPx: Int = THUMB_MAX_PX, contentScale: ContentScale = ContentScale.Crop) {
     val context = LocalContext.current
@@ -91,15 +95,30 @@ fun UriImage(uri: String, modifier: Modifier = Modifier, maxPx: Int = THUMB_MAX_
         ImageRequest.Builder(context)
             .data(uri)
             .size(maxPx, maxPx)
+            .crossfade(true)
             .build()
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-        AsyncImage(
+        SubcomposeAsyncImage(
             model = request,
             contentDescription = null,
             imageLoader = AppGraph.imageLoader(context),
             modifier = Modifier.fillMaxSize(),
             contentScale = contentScale,
+            loading = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(strokeWidth = 2.dp)
+                }
+            },
+            error = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "Imagem indisponível",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
         )
     }
 }
@@ -119,20 +138,31 @@ private fun inspect(context: Context, uri: Uri): Picked {
     return Picked(uri, img.first, img.second, img.third, null)
 }
 
-/** Nova fotografia (T043): escolher várias de uma vez, validar formato/tamanho e pré-visualizar antes de criar as fichas. */
+/** Nova fotografia (T043/T065): escolher várias de uma vez, validar formato/tamanho, pré-visualizar e enviar por multipart com progresso e cancelamento. */
 @Composable
 fun NewPhotoScreen(vm: PhotosViewModel, onCreated: (List<String>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<List<Picked>>(emptyList()) }
-    var busy by remember { mutableStateOf(false) }
+    var inspecting by remember { mutableStateOf(false) }
+    val uploadState by vm.uploadState.collectAsStateWithLifecycle()
+    val uploading = uploadState is UploadUiState.Uploading
+    val busy = inspecting || uploading
+
+    DisposableEffect(vm) {
+        onDispose {
+            // Se o utilizador sair do ecrã a meio de um envio, cancela o stream em curso.
+            vm.cancelUpload()
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(PhotoRules.MAX_PICK)) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        busy = true
+        vm.clearUploadError()
+        inspecting = true
         scope.launch {
             picked = withContext(Dispatchers.IO) { uris.map { inspect(context, it) } }
-            busy = false
+            inspecting = false
         }
     }
     val ok = picked.filter { it.problem == null }
@@ -164,12 +194,19 @@ fun NewPhotoScreen(vm: PhotosViewModel, onCreated: (List<String>) -> Unit) {
                     Text(if (picked.isEmpty()) "Escolher fotografias" else "Escolher outras")
                 }
                 when {
-                    busy -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    inspecting -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     picked.isEmpty() -> EmptyState("Nenhuma fotografia escolhida", "Sem permissões de galeria: o Android só dá acesso às que escolheres.")
                     else -> Text("${ok.size} prontas" + if (bad.isEmpty()) "" else " · ${bad.size} recusadas", style = MaterialTheme.typography.titleSmall)
                 }
                 bad.forEach {
                     Text("• ${it.uri.lastPathSegment}: ${it.problem}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                if (uploadState is UploadUiState.Error) {
+                    Text(
+                        (uploadState as UploadUiState.Error).message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }
@@ -179,21 +216,64 @@ fun NewPhotoScreen(vm: PhotosViewModel, onCreated: (List<String>) -> Unit) {
             }
         }
         if (ok.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Button(
-                onClick = {
-                    busy = true
-                    vm.add(ok.map { PickedPhoto(it.uri.toString(), it.width, it.height) }) { ids ->
-                        picked = emptyList()
-                        busy = false
-                        onCreated(ids)
-                    }
-                },
-                enabled = !busy,
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Filled.Check, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(if (ok.size == 1) "Criar ficha" else "Criar ${ok.size} fichas")
+                val activeUpload = uploadState as? UploadUiState.Uploading
+                if (activeUpload != null) {
+                    val prog = activeUpload.progress
+                    val pct = (prog.overallFraction * 100f).toInt()
+                    Text(
+                        if (prog.totalFiles > 1) {
+                            "A enviar fotografia ${prog.currentFileIndex} de ${prog.totalFiles} ($pct%)"
+                        } else if (prog.fileFraction != null) {
+                            "A enviar fotografia ($pct%)"
+                        } else {
+                            "A enviar fotografia…"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (prog.fileFraction != null || prog.totalFiles > 1) {
+                        LinearProgressIndicator(
+                            progress = { prog.overallFraction },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    OutlinedButton(
+                        onClick = { vm.cancelUpload() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Cancelar envio")
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            vm.add(ok.map { PickedPhoto(it.uri.toString(), it.width, it.height) }) { ids ->
+                                picked = emptyList()
+                                onCreated(ids)
+                            }
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.Check, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (uploadState is UploadUiState.Error) {
+                                "Tentar novamente"
+                            } else if (ok.size == 1) {
+                                "Enviar e criar ficha"
+                            } else {
+                                "Enviar e criar ${ok.size} fichas"
+                            },
+                        )
+                    }
+                }
             }
         }
     }

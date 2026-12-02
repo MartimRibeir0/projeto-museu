@@ -2,6 +2,8 @@ package pt.ipleiria.museuvirtual.data
 
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import pt.ipleiria.museuvirtual.BuildConfig
+import pt.ipleiria.museuvirtual.domain.AiPrediction
+import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
 import pt.ipleiria.museuvirtual.domain.Label
 import pt.ipleiria.museuvirtual.domain.Photo
@@ -33,6 +35,7 @@ data class PhotoDto(
     val thumbnailUrl: String,
     val labels: List<LabelDto>,
     val exhibitionIds: List<String>,
+    val position: Int = 0,
     val version: Int,
     val createdAt: String,
     val updatedAt: String,
@@ -43,8 +46,25 @@ data class PhotoUpdateDto(
     val title: String? = null,
     val description: String? = null,
     val memory: String? = null,
+    val position: Int? = null,
     val labels: List<LabelDto>? = null,
 )
+
+/** Corpo do `PUT /photos/order` para gravar a ordem lógica da coleção no servidor (T088). */
+data class PhotoOrderInDto(val photoIds: List<String>)
+
+data class ExhibitionInDto(
+    val name: String,
+    val description: String? = null,
+)
+
+/** Corpo do `PATCH /exhibitions/{id}` (`contracts/v1.md` §3, T087). */
+data class ExhibitionUpdateDto(
+    val name: String? = null,
+    val description: String? = null,
+)
+
+data class PositionInDto(val position: Int)
 
 data class ExhibitionPhotoDto(val photoId: String, val position: Int)
 
@@ -68,12 +88,48 @@ data class DeviceDto(
 
 data class PredictionDto(val labels: List<LabelDto>, val modelVersion: String)
 
+/** Resposta de `POST /photos/{id}/analyze` e `GET /analysis/{taskId}` (contratos/v1.md §3, T066). */
+data class AnalysisTaskDto(
+    val taskId: String,
+    val status: String, // "pending" | "running" | "done" | "failed"
+    val labels: List<LabelDto>? = null,
+    val modelVersion: String? = null,
+    val detail: String? = null,
+)
+
 data class HealthDto(val status: String)
 
 // ---- DTO <-> domínio ----
 
-fun LabelDto.toDomain() = Label(name, fromAi = source == "ai", score = score, confirmed = confirmed || source == "human")
-fun Label.toDto() = LabelDto(name, score, if (fromAi) "ai" else "human", confirmed = confirmed)
+fun LabelDto.toDomain(fallbackModelVersion: String? = null) = Label(
+    name = name,
+    fromAi = source == "ai",
+    score = score,
+    confirmed = confirmed || source == "human",
+    modelVersion = modelVersion ?: fallbackModelVersion?.takeIf { source == "ai" },
+)
+
+fun Label.toDto() = LabelDto(
+    name = name,
+    score = score,
+    source = if (fromAi) "ai" else "human",
+    modelVersion = modelVersion,
+    confirmed = confirmed,
+)
+
+fun AnalysisTaskDto.toDomainPrediction(): AiPrediction {
+    val resolvedVersion = modelVersion?.takeIf { it.isNotBlank() }
+        ?: labels?.firstNotNullOfOrNull { it.modelVersion?.takeIf(String::isNotBlank) }
+    val aiLabels = labels.orEmpty().map { dto ->
+        val normalized = if (dto.source.isBlank()) dto.copy(source = "ai") else dto
+        normalized.toDomain(fallbackModelVersion = resolvedVersion)
+    }
+    return AiPrediction(
+        taskId = taskId,
+        labels = aiLabels,
+        modelVersion = resolvedVersion,
+    )
+}
 
 /** Converte caminhos relativos da API (ex.: `/api/v1/photos/{id}/thumbnail`) em URL absoluto usando `baseUrl`. */
 fun resolveApiUrl(url: String, baseUrl: String = BuildConfig.API_BASE_URL): String {
@@ -98,7 +154,23 @@ fun PhotoDto.toDomain(baseUrl: String = BuildConfig.API_BASE_URL): Photo {
         labels = labels.map { it.toDomain() },
         exhibitionIds = exhibitionIds,
         thumbnailUri = resolvedThumb,
+        position = position,
     )
 }
 
 fun ExhibitionDto.toDomain() = Exhibition(id, name, description.orEmpty(), photos.sortedBy { it.position }.map { it.photoId })
+
+fun DeviceDto.toDomain(): Device {
+    val temp = (observedState?.get("temperature") as? Number)?.toDouble()
+        ?: (observedState?.get("value") as? Number)?.toDouble()
+    val on = observedState?.get("on") as? Boolean
+    return Device(
+        id = id,
+        kind = kind,
+        name = name,
+        online = online,
+        lastSeen = lastSeen,
+        temperatureC = temp,
+        isOn = on,
+    )
+}

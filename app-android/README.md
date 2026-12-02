@@ -19,7 +19,9 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## O que existe
 
-- Navegação inferior: Coleção, Nova fotografia, Exposições. Cada separador mantém o seu estado.
+- Mapa de navegação completo (`docs/android-navigation-map.md`):
+  - Barra inferior (5 separadores com `saveState`/`restoreState`): **Início** (`inicio`), **Coleção** (`colecao`), **Exposições** (`exposicoes`), **Museu** (`museu`) e **Controlo** (`controlo`).
+  - Destinos de detalhe/ação: **Nova fotografia** (`nova`), **Editar ficha** (`ficha/{id}`) e **Definições** (`definicoes`).
 - Nova fotografia: Photo Picker (`PickVisualMedia`), sem permissão de acesso à galeria. A imagem é reduzida ao abrir (lado maior ≤ 1600 px) para não carregar o original inteiro em memória.
 
 ## Limites do Uri do Photo Picker

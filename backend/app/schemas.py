@@ -38,6 +38,7 @@ class PhotoUpdate(Schema):
     memory: str | None = None
     taken_at: datetime | None = None
     location: str | None = Field(default=None, max_length=200)
+    position: int | None = Field(default=None, ge=0)
     labels: list[LabelIn] | None = None
 
 
@@ -55,9 +56,14 @@ class PhotoOut(Schema):
     thumbnail_url: str
     labels: list[LabelOut]
     exhibition_ids: list[uuid.UUID]
+    position: int = 0
     version: int
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class PhotoOrderIn(Schema):
+    photo_ids: list[uuid.UUID]
 
 
 class ExhibitionIn(Schema):

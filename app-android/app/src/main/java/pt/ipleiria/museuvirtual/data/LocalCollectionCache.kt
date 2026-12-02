@@ -98,6 +98,7 @@ class LocalCollectionCache(
         val memory: String? = null,
         val labels: List<LabelRecord>? = null,
         val exhibitionIds: List<String>? = null,
+        val position: Int? = null,
     ) {
         fun toDomainOrNull(): Photo? {
             val photoId = id?.takeIf { it.isNotBlank() } ?: return null
@@ -113,6 +114,7 @@ class LocalCollectionCache(
                 labels = labels.orEmpty().mapNotNull { it.toDomainOrNull() },
                 exhibitionIds = exhibitionIds.orEmpty(),
                 thumbnailUri = thumbnailUri?.takeIf { it.isNotBlank() } ?: photoUri,
+                position = position ?: 0,
             )
         }
 
@@ -128,6 +130,7 @@ class LocalCollectionCache(
                 memory = photo.memory,
                 labels = photo.labels.map { LabelRecord.fromDomain(it) },
                 exhibitionIds = photo.exhibitionIds,
+                position = photo.position,
             )
         }
     }

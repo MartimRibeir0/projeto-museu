@@ -2,14 +2,14 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import config, storage
 from ..db import get_db
 from ..deps import current_user
 from ..models import ExhibitionPhoto, Label, Photo, User
-from ..schemas import PhotoOut, PhotoUpdate
+from ..schemas import PhotoOrderIn, PhotoOut, PhotoUpdate
 
 router = APIRouter(prefix="/photos", tags=["photos"])
 
@@ -20,7 +20,7 @@ def to_out(p: Photo) -> PhotoOut:
         {
             **{c: getattr(p, c) for c in (
                 "id", "title", "description", "memory", "taken_at", "location", "width", "height",
-                "mime_type", "version", "created_at", "updated_at",
+                "mime_type", "position", "version", "created_at", "updated_at",
             )},
             "labels": p.labels,
             "exhibition_ids": [link.exhibition_id for link in p.exhibition_links],
@@ -40,7 +40,13 @@ def get_owned(db: Session, photo_id: uuid.UUID, user: User) -> Photo:
 @router.post("", status_code=201, response_model=PhotoOut)
 async def upload(file: UploadFile, db: Session = Depends(get_db), user: User = Depends(current_user)):
     data = await file.read(config.MAX_UPLOAD_BYTES + 1)
-    photo = Photo(owner_id=user.id, **storage.save_image(data))
+    saved = storage.save_image(data)
+    min_pos = db.scalar(select(func.min(Photo.position)).where(Photo.owner_id == user.id))
+    next_pos = 0 if min_pos is None else (min_pos - 1 if min_pos > 0 else 0)
+    if min_pos == 0:
+        for existing in db.scalars(select(Photo).where(Photo.owner_id == user.id)):
+            existing.position += 1
+    photo = Photo(owner_id=user.id, position=next_pos, **saved)
     db.add(photo)
     db.commit()
     return to_out(photo)
@@ -50,15 +56,41 @@ async def upload(file: UploadFile, db: Session = Depends(get_db), user: User = D
 def list_photos(
     exhibition_id: uuid.UUID | None = None,
     label: str | None = None,
+    q: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
-    q = select(Photo).where(Photo.owner_id == user.id).order_by(Photo.created_at.desc())
+    stmt = select(Photo).where(Photo.owner_id == user.id)
     if exhibition_id:
-        q = q.join(ExhibitionPhoto).where(ExhibitionPhoto.exhibition_id == exhibition_id)
+        stmt = stmt.join(ExhibitionPhoto).where(ExhibitionPhoto.exhibition_id == exhibition_id).order_by(ExhibitionPhoto.position.asc(), Photo.created_at.desc())
+    else:
+        stmt = stmt.order_by(Photo.position.asc(), Photo.created_at.desc())
     if label:
-        q = q.where(Photo.labels.any((Label.name == label) & Label.confirmed))
-    return [to_out(p) for p in db.scalars(q)]
+        stmt = stmt.where(Photo.labels.any((Label.name == label) & Label.confirmed))
+    if q and q.strip():
+        stmt = stmt.where(Photo.title.ilike(f"%{q.strip()}%"))
+    return [to_out(p) for p in db.scalars(stmt)]
+
+
+@router.put("/order", response_model=list[PhotoOut])
+def reorder_photos(body: PhotoOrderIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    owned = list(db.scalars(select(Photo).where(Photo.owner_id == user.id).order_by(Photo.position.asc(), Photo.created_at.desc())))
+    by_id = {p.id: p for p in owned}
+    ordered: list[Photo] = []
+    seen: set[uuid.UUID] = set()
+    for pid in body.photo_ids:
+        if pid not in by_id:
+            raise HTTPException(404, f"Fotografia não encontrada: {pid}")
+        if pid not in seen:
+            seen.add(pid)
+            ordered.append(by_id[pid])
+    for remaining in owned:
+        if remaining.id not in seen:
+            ordered.append(remaining)
+    for idx, p in enumerate(ordered):
+        p.position = idx
+    db.commit()
+    return [to_out(p) for p in ordered]
 
 
 @router.get("/{photo_id}", response_model=PhotoOut)
