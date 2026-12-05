@@ -10,6 +10,17 @@ __pycache__/
 backend/storage/
 storage/
 
+# Generated data and model weights (GBs; GitHub rejects files > 100 MB)
+cache/
+**/runs/**/*.pt
+*.npz
+
+# Training logs
+*_log.txt
+
+# Local Claude Code settings
+neural_network/.claude/settings.local.json
+
 # Android
 app-android/**/build/
 app-android/.gradle/
@@ -36,3 +47,4 @@ museum-unity/.utmp/
 .DS_Store
 Thumbs.db
 ~$*
+

@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import config, storage
+from .. import config, ml, storage
 from ..db import get_db
 from ..deps import current_user
 from ..models import ExhibitionPhoto, Label, Photo, User
@@ -43,6 +43,40 @@ async def upload(file: UploadFile, db: Session = Depends(get_db), user: User = D
     photo = Photo(owner_id=user.id, **storage.save_image(data))
     db.add(photo)
     db.commit()
+    if ml.enabled():  # sugestões automáticas; se a IA falhar o upload continua válido
+        try:
+            apply_ai_labels(photo)
+            db.commit()
+            db.refresh(photo)
+        except ml.MLUnavailable:
+            db.rollback()
+    return to_out(photo)
+
+
+def apply_ai_labels(photo: Photo) -> None:
+    """Substitui as sugestões IA ainda não confirmadas; etiquetas humanas e confirmadas ficam."""
+    data = storage.path_of("originals", photo.file_name).read_bytes()
+    model_version, suggestions = ml.classify(data, photo.mime_type)
+    kept = [l for l in photo.labels if l.source == "human" or l.confirmed]
+    names = {l.name.lower() for l in kept}
+    photo.labels = kept + [
+        Label(name=s["name"][:50], score=s["score"], source="ai", model_version=model_version, confirmed=False)
+        for s in suggestions
+        if s["name"].lower() not in names
+    ]
+
+
+@router.post("/{photo_id}/analyze", response_model=PhotoOut)
+def analyze(photo_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Pede sugestões à rede neuronal (síncrono) e devolve a ficha com as etiquetas `source: "ai"`."""
+    photo = get_owned(db, photo_id, user)
+    try:
+        apply_ai_labels(photo)
+    except ml.MLUnavailable as e:
+        raise HTTPException(503, str(e))
+    photo.version += 1
+    db.commit()
+    db.refresh(photo)
     return to_out(photo)
 
 

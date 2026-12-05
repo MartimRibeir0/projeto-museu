@@ -146,3 +146,41 @@ def test_list_photos_by_exhibition_uses_contract_param():
     got = client.get(f"{API}/photos", params={"exhibitionId": ex["id"]}).json()
     assert [p["id"] for p in got] == [a["id"]]
     assert len(client.get(f"{API}/photos").json()) == 2
+
+
+def test_analyze_without_ml_service_is_503():
+    pid = upload().json()["id"]
+    assert client.post(f"{API}/photos/{pid}/analyze").status_code == 503
+
+
+def test_analyze_keeps_human_labels_and_replaces_ai_suggestions(monkeypatch):
+    from app import config, ml
+
+    monkeypatch.setattr(config, "ML_URL", "http://ml")
+    results = iter([
+        ("m1", [{"name": "cat", "score": 0.8}, {"name": "dog", "score": 0.1}]),
+        ("m1", [{"name": "Cat", "score": 0.9}, {"name": "owl", "score": 0.2}]),
+    ])
+    monkeypatch.setattr(ml, "classify", lambda data, mime: next(results))
+
+    photo = upload().json()  # upload já pede sugestões
+    assert {(l["name"], l["source"], l["confirmed"]) for l in photo["labels"]} == {
+        ("cat", "ai", False), ("dog", "ai", False)}
+
+    client.patch(f"{API}/photos/{photo['id']}", json={"labels": [{"name": "cat", "source": "human", "confirmed": True}]})
+    out = client.post(f"{API}/photos/{photo['id']}/analyze").json()
+    assert [(l["name"], l["source"]) for l in out["labels"]] == [("cat", "human"), ("owl", "ai")]
+    assert out["labels"][1]["modelVersion"] == "m1"
+
+
+def test_upload_survives_ml_failure(monkeypatch):
+    from app import config, ml
+
+    monkeypatch.setattr(config, "ML_URL", "http://ml")
+
+    def boom(*_):
+        raise ml.MLUnavailable("down")
+
+    monkeypatch.setattr(ml, "classify", boom)
+    r = upload()
+    assert r.status_code == 201 and r.json()["labels"] == []

@@ -1,0 +1,9 @@
+# Install PyTorch first for your machine (CUDA build if you have an NVIDIA GPU):
+# https://pytorch.org/get-started/locally/
+torch
+torchvision
+timm
+numpy
+pillow
+matplotlib
+kagglehub
