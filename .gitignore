@@ -13,6 +13,7 @@ storage/
 # Generated data and model weights (GBs; GitHub rejects files > 100 MB)
 cache/
 **/runs/**/*.pt
+neural_network/runs/experiments_quick/
 *.npz
 
 # Training logs

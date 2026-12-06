@@ -5,6 +5,7 @@
   python predict.py                              # 10 random validation images, with the true label
   python predict.py --random 50                  # 50 random validation images
   python predict.py --ckpt runs/tiny_resnet18/best.pt cat.jpg   # use a different checkpoint
+  python predict.py --ckpt runs/experiments/T4_ft_aug/best.pt cat.jpg   # a model from experiments.py
 """
 import argparse, os, random, sys
 
@@ -32,6 +33,14 @@ def load(ckpt_path, device):
         tf = lambda im: (F.interpolate(base(im)[None], size=(size, size), mode="bicubic",
                                        align_corners=False)[0].clamp(0, 1) - mean) / std
         cfg = dict(cfg, model=cfg["timm_name"])
+    elif cfg.get("arch") in ("model_s", "model_t"):  # trained by experiments.py on 64px images
+        from experiments import build_model as build_experiment_model
+        model = build_experiment_model(cfg, len(ck["classes"]), pretrained=False)
+        size, mean, std = cfg["img_size"], torch.tensor(cfg["mean"]).view(3, 1, 1), torch.tensor(cfg["std"]).view(3, 1, 1)
+        base = T.Compose([T.Resize(64), T.CenterCrop(64), T.ToTensor()])
+        tf = lambda im: (F.interpolate(base(im)[None], size=(size, size), mode="bilinear",
+                                       align_corners=False)[0] - mean) / std
+        cfg = dict(cfg, model=f"{cfg['name']} ({'ResNet-18 transfer' if cfg['arch'] == 'model_t' else 'Model S'})")
     else:
         model = build_model(cfg["model"], len(ck["classes"]), cfg["img_size"])
         _, tf = make_transforms(cfg["img_size"])
