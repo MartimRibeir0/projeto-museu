@@ -50,7 +50,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
@@ -61,10 +67,29 @@ import kotlinx.coroutines.withContext
 import pt.ipleiria.museuvirtual.data.PickedPhoto
 import pt.ipleiria.museuvirtual.domain.PhotoRules
 
-const val THUMB_MAX_PX = 400
+/**
+ * Tamanhos normalizados de miniaturas e pré-visualizações (T090):
+ * - `THUMB_MAX_PX = 400` coincide com a miniatura JPEG gerada pelo backend (`storage.py`), reutilizando a cache Coil.
+ * - `PREVIEW_MAX_PX = 1200` limita a memória ao abrir a ficha sem carregar originais de alta resolução.
+ * - Dimensões visuais em `Dp` garantem legibilidade e alvos de toque acessíveis (>= 48.dp).
+ */
+object ThumbnailSizes {
+    const val THUMB_MAX_PX = 400
+    const val PREVIEW_MAX_PX = 1200
+    val MIN_TOUCH_TARGET_DP: Dp = 48.dp
+    val LIST_THUMB_DP: Dp = 52.dp
+    val STRIP_THUMB_DP: Dp = 56.dp
+    val PICKER_GRID_MIN_DP: Dp = 112.dp
+    val COLLECTION_GRID_MIN_DP: Dp = 156.dp
+    val CARD_PREVIEW_HEIGHT_DP: Dp = 220.dp
+}
+
+const val THUMB_MAX_PX = ThumbnailSizes.THUMB_MAX_PX
+const val PREVIEW_MAX_PX = ThumbnailSizes.PREVIEW_MAX_PX
 
 /** Fator de amostragem (potência de 2) para o lado maior ficar <= maxPx sem carregar o original em memória. */
 fun sampleSize(width: Int, height: Int, maxPx: Int): Int {
+    if (width <= 0 || height <= 0 || maxPx <= 0) return 1
     var s = 1
     while (maxOf(width, height) / (s * 2) >= maxPx) s *= 2
     return s
@@ -87,9 +112,19 @@ fun decodeUri(context: Context, uri: Uri, maxPx: Int): Triple<ImageBitmap, Int, 
     null
 }
 
-/** Miniatura ou imagem (`content://`, `file://` ou `http(s)://`) com cache em memória e disco via Coil e estados de carga/erro (T047/T069). */
+/**
+ * Miniatura ou imagem (`content://`, `file://` ou `http(s)://`) com cache em memória e disco via Coil,
+ * descrição acessível e fallback opcional para a miniatura em cache quando offline (T047/T069/T090).
+ */
 @Composable
-fun UriImage(uri: String, modifier: Modifier = Modifier, maxPx: Int = THUMB_MAX_PX, contentScale: ContentScale = ContentScale.Crop) {
+fun UriImage(
+    uri: String,
+    modifier: Modifier = Modifier,
+    maxPx: Int = THUMB_MAX_PX,
+    contentScale: ContentScale = ContentScale.Crop,
+    contentDescription: String? = null,
+    fallbackUri: String? = null,
+) {
     val context = LocalContext.current
     val request = remember(context, uri, maxPx) {
         ImageRequest.Builder(context)
@@ -98,10 +133,24 @@ fun UriImage(uri: String, modifier: Modifier = Modifier, maxPx: Int = THUMB_MAX_
             .crossfade(true)
             .build()
     }
+    val fallbackRequest = remember(context, fallbackUri) {
+        fallbackUri?.takeIf { it.isNotBlank() && it != uri }?.let { alt ->
+            ImageRequest.Builder(context)
+                .data(alt)
+                .size(THUMB_MAX_PX, THUMB_MAX_PX)
+                .crossfade(true)
+                .build()
+        }
+    }
+    val unavailableLabel = if (uri.startsWith("http://") || uri.startsWith("https://")) {
+        "Imagem indisponível sem ligação"
+    } else {
+        "Imagem indisponível"
+    }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         SubcomposeAsyncImage(
             model = request,
-            contentDescription = null,
+            contentDescription = contentDescription,
             imageLoader = AppGraph.imageLoader(context),
             modifier = Modifier.fillMaxSize(),
             contentScale = contentScale,
@@ -111,14 +160,33 @@ fun UriImage(uri: String, modifier: Modifier = Modifier, maxPx: Int = THUMB_MAX_
                 }
             },
             error = {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        "Imagem indisponível",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (fallbackRequest != null) {
+                    SubcomposeAsyncImage(
+                        model = fallbackRequest,
+                        contentDescription = contentDescription,
+                        imageLoader = AppGraph.imageLoader(context),
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = contentScale,
+                        error = {
+                            UnavailableImageBox(unavailableLabel)
+                        },
                     )
+                } else {
+                    UnavailableImageBox(unavailableLabel)
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun UnavailableImageBox(label: String) {
+    Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -169,15 +237,20 @@ fun NewPhotoScreen(vm: PhotosViewModel, onCreated: (List<String>) -> Unit) {
     val bad = picked.filter { it.problem != null }
 
     LazyVerticalGrid(
-        GridCells.Adaptive(104.dp),
+        GridCells.Adaptive(ThumbnailSizes.PICKER_GRID_MIN_DP),
         Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Nova fotografia", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Nova fotografia",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
+                )
                 Text(
                     "Escolhe até ${PhotoRules.MAX_PICK} fotografias (JPEG, PNG, WebP ou HEIC, até 20 MB). " +
                         "A seguir preenches a ficha de cada uma.",
@@ -205,14 +278,16 @@ fun NewPhotoScreen(vm: PhotosViewModel, onCreated: (List<String>) -> Unit) {
                     Text(
                         (uploadState as UploadUiState.Error).message,
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
         }
         items(ok, key = { it.uri.toString() }) { p ->
+            val desc = "Fotografia selecionada (${p.width} por ${p.height} píxeis)"
             Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                p.thumb?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                p.thumb?.let { Image(it, contentDescription = desc, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
         }
         if (ok.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {

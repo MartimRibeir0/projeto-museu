@@ -420,7 +420,7 @@ private fun ExhibitionLaunchCard(
 private fun CollectionCard(c: Collection, checked: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
     val assets = LocalContext.current.assets
     val thumb by produceState<ImageBitmap?>(null, c.id) {
-        value = c.photos.firstOrNull()?.let { withContext(Dispatchers.IO) { loadThumbnail(assets, it, 400) } }
+        value = c.photos.firstOrNull()?.let { withContext(Dispatchers.IO) { loadThumbnail(assets, it, THUMB_MAX_PX) } }
     }
     val colors = MaterialTheme.colorScheme
     OutlinedCard(

@@ -6,6 +6,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,7 +29,7 @@ class SaveCardRemoteTest {
 
     @After
     fun tearDown() {
-        server.shutdown()
+        runCatching { server.shutdown() }
         tempDir.deleteRecursively()
     }
 
@@ -293,6 +294,64 @@ class SaveCardRemoteTest {
 
         assertTrue(err is IOException)
         assertEquals("Original", repo.photos.value.single().title)
+    }
+
+    @Test
+    fun `modo sem rede assinala isOffline devolve mensagem legivel em PT e preserva cache ate reconectar`() = runBlocking {
+        val photoId = "11111111-1111-4111-8111-111111111111"
+        val cacheFile = File(tempDir, "cache_offline.json")
+
+        server.enqueue(
+            jsonResponse(
+                200,
+                """
+                [
+                  {
+                    "id": "$photoId",
+                    "title": "Em Cache",
+                    "description": "Descrição inicial",
+                    "memory": null,
+                    "takenAt": null,
+                    "location": null,
+                    "width": 800,
+                    "height": 600,
+                    "mimeType": "image/jpeg",
+                    "fileUrl": "/api/v1/photos/$photoId/file",
+                    "thumbnailUrl": "/api/v1/photos/$photoId/thumbnail",
+                    "labels": [],
+                    "exhibitionIds": [],
+                    "version": 1,
+                    "createdAt": "2026-12-02T20:00:00Z",
+                    "updatedAt": "2026-12-02T20:00:00Z"
+                  }
+                ]
+                """.trimIndent(),
+            ),
+        )
+        server.enqueue(jsonResponse(200, "[]"))
+        server.enqueue(jsonResponse(200, "[]"))
+
+        val baseUrl = server.url("/api/v1/").toString()
+        val api = ApiClient.create(baseUrl = baseUrl, client = ApiClient.createOkHttpClient(isDebug = false))
+        val repo = CachedPhotoRepository(cache = LocalCollectionCache(cacheFile), api = api, baseUrl = baseUrl)
+
+        repo.refresh(force = true)
+        assertFalse(repo.isOffline.value)
+
+        // Simula perda total de ligação ao servidor
+        server.shutdown()
+
+        val saveErr = runCatching {
+            repo.saveCard(photoId, "Novo Título", "Nova descrição", "", emptyList(), emptyList())
+        }.exceptionOrNull()
+        assertTrue(saveErr is IOException)
+        assertTrue(repo.isOffline.value)
+        assertTrue("Esperava mensagem em PT-PT, obteve: ${saveErr?.message}", saveErr?.message.orEmpty().startsWith("Sem ligação ao servidor."))
+        assertEquals("Em Cache", repo.photos.value.single().title)
+
+        val aiErr = runCatching { repo.analyzePhoto(photoId) }.exceptionOrNull()
+        assertTrue(aiErr is IOException)
+        assertTrue(aiErr?.message.orEmpty().startsWith("Sem ligação ao servidor."))
     }
 
     private fun jsonResponse(code: Int, body: String): MockResponse =

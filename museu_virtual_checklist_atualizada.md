@@ -1,10 +1,13 @@
 # Museu Virtual Pessoal — Checklist (atualizada)
 
-Exportado em 18/11/2026, 16:10:33. Concluídas: 53/154. Última atualização: 11/12/2026.
+Exportado em 18/11/2026, 16:10:33. Concluídas: 54/154. Última atualização: 11/12/2026.
 PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
 > Prioridade P0 = bloqueante; P1 = importante; P2 = extra.
 
 ## Registo de progresso
+
+### 2026-12-11
+- **Feito:** T090 (UX e acessibilidade da ficha: legibilidade, cabeçalhos/live regions e alvos `>= 48.dp`, deteção e banners de estado sem rede com fallback de miniatura em cache, validações em tempo real de título/descrição/memória/categorias/exposições e constantes normalizadas de miniaturas em `ThumbnailSizes`; `testDebugUnitTest` e `assembleDebug` a passar).
 
 ### 2026-12-02
 - **Feito:** T016 (mapa de navegação completo em `docs/android-navigation-map.md` e em `MuseuApp.kt` + `NavigationMapScreens.kt` com os 8 ecrãs: Início, Coleção, Nova Fotografia, Editar Ficha, Exposições, Museu, Controlo e Definições, todos navegáveis com dados fictícios e estados `Loading`/`Error`/`Empty`/`Content`; `testDebugUnitTest` e `assembleDebug` a passar).
@@ -473,10 +476,11 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Aceitação:** Encontrar foto por título e categoria.
   - **Prazo:** 2026-12-13
   - **Feito (2026-12-02):** Pesquisa por título (sem acentos/maiúsculas) e filtros por categoria confirmada e exposição (`domain/CollectionFilter`); API aceita `q`, `label`, `exhibition_id` em `GET /photos`. Sem pesquisa semântica.
-- [ ] **T090 · DDM · P1** — Melhorar UX e acessibilidade da ficha
+- [x] **T090 · DDM · P1** — Melhorar UX e acessibilidade da ficha
   - **Passos:** Textos legíveis, estados sem rede, validações e navegação acessível; confirmar tamanho de miniaturas.
   - **Aceitação:** Percurso realizável sem instruções externas.
   - **Prazo:** 2026-12-13
+  - **Feito (2026-12-11):** `EditPhotoScreen` com hierarquia legível, `heading()`/`liveRegion`, navegação por teclado, alvos `>= 48.dp` e progresso sequencial; deteção offline (`NetworkErrors` + `isOffline`) com banner, mensagens em PT-PT e fallback de `UriImage` para `thumbnailUri` em cache; validações em tempo real em `CardRules` (título, descrição, memória, rascunhos de categoria/exposição); tamanhos de miniaturas confirmados em `ThumbnailSizes` (`400 px` / `1200 px` e `Dp >= 48.dp`). Validado com `RulesTest`, `SampleSizeTest`, `SaveCardRemoteTest` e `assembleDebug`.
 - [ ] **T091 · AAP · P0** — Executar comparação CNN vs MobileNetV2
   - **Passos:** Usar mesma separação treino/validação/teste e mesmas classes; comparar tamanho, desempenho e latência.
   - **Aceitação:** Tabela de resultados comparáveis.

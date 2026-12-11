@@ -42,7 +42,7 @@
 <body>
 <header>
   <h1>Museu Virtual Pessoal — Checklist (atualizada)</h1>
-  <p class="meta">Exportado em 18/11/2026, 16:10:33. Conclu&#237;das: 51/154. &#218;ltima atualiza&#231;&#227;o: 02/12/2026.</p>
+  <p class="meta">Exportado em 18/11/2026, 16:10:33. Conclu&#237;das: 54/154. &#218;ltima atualiza&#231;&#227;o: 11/12/2026.</p>
   <p class="meta">PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL</p>
   <blockquote>Prioridade P0 = bloqueante; P1 = importante; P2 = extra.</blockquote>
 </header><div class="toolbar"><input type="search" id="q" placeholder="Pesquisar código, texto, área..."><select id="fStatus"><option value="all">Todos os estados</option><option value="todo">Por fazer</option><option value="done">Concluídas</option></select>
@@ -50,6 +50,10 @@
 <select id="fPrio"><option value="all">Todas prioridades</option><option value="P0">P0</option><option value="P1">P1</option><option value="P2">P2</option></select><button type="button" id="resetBtn" title="Repor estado original do Markdown">Repor</button><div class="stats"><span id="countTxt">0/0</span><progress id="prog" value="0" max="100"></progress></div></div>
 <details class="log">
   <summary>Registo de progresso</summary>
+  <h3>2026-12-11</h3>
+  <ul class="log-list">
+    <li><strong>Feito:</strong> T090 (UX e acessibilidade da ficha: legibilidade, cabe&#231;alhos/live regions e alvos <code>&gt;= 48.dp</code>, dete&#231;&#227;o e banners de estado sem rede com fallback de miniatura em cache, valida&#231;&#245;es em tempo real de t&#237;tulo/descri&#231;&#227;o/mem&#243;ria/categorias/exposi&#231;&#245;es e constantes normalizadas de miniaturas em <code>ThumbnailSizes</code>; <code>testDebugUnitTest</code> e <code>assembleDebug</code> a passar).</li>
+  </ul>
   <h3>2026-12-02</h3>
   <ul class="log-list">
     <li><strong>Feito:</strong> T016 (mapa de navega&#231;&#227;o completo em <code>docs/android-navigation-map.md</code> e em <code>MuseuApp.kt</code> + <code>NavigationMapScreens.kt</code> com os 8 ecr&#227;s: In&#237;cio, Cole&#231;&#227;o, Nova Fotografia, Editar Ficha, Exposi&#231;&#245;es, Museu, Controlo e Defini&#231;&#245;es, todos naveg&#225;veis com dados fict&#237;cios e estados <code>Loading</code>/<code>Error</code>/<code>Empty</code>/<code>Content</code>; <code>testDebugUnitTest</code> e <code>assembleDebug</code> a passar).</li>
@@ -787,11 +791,12 @@
       <li><strong>Feito (2026-12-02):</strong> Pesquisa por título (sem acentos/maiúsculas) e filtros por categoria confirmada e exposição (<code>domain/CollectionFilter</code>); API aceita <code>q</code>, <code>label</code>, <code>exhibition_id</code> em <code>GET /photos</code>. Sem pesquisa semântica.</li>
     </ul>
   </div>
-  <div class="task" data-id="T090" data-area="DDM" data-prio="P1"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T090</strong> <span class="badge b-area">DDM</span><span class="badge b-P1">P1</span> <span class="task-title">Melhorar UX e acessibilidade da ficha</span></span></label>
+  <div class="task done" data-id="T090" data-area="DDM" data-prio="P1"><label class="task-head"><input type="checkbox" checked data-orig="1"><span><strong>T090</strong> <span class="badge b-area">DDM</span><span class="badge b-P1">P1</span> <span class="task-title">Melhorar UX e acessibilidade da ficha</span></span></label>
     <ul class="sub">
       <li><strong>Passos:</strong> Textos leg&#237;veis, estados sem rede, valida&#231;&#245;es e navega&#231;&#227;o acess&#237;vel; confirmar tamanho de miniaturas.</li>
       <li><strong>Aceita&#231;&#227;o:</strong> Percurso realiz&#225;vel sem instru&#231;&#245;es externas.</li>
       <li><strong>Prazo:</strong> 2026-12-13</li>
+      <li><strong>Feito (2026-12-11):</strong> <code>EditPhotoScreen</code> com hierarquia leg&#237;vel, <code>heading()</code>/<code>liveRegion</code>, navega&#231;&#227;o por teclado, alvos <code>&gt;= 48.dp</code> e progresso sequencial; dete&#231;&#227;o offline (<code>NetworkErrors</code> + <code>isOffline</code>) com banner, mensagens em PT-PT e fallback de <code>UriImage</code> para <code>thumbnailUri</code> em cache; valida&#231;&#245;es em tempo real em <code>CardRules</code> (t&#237;tulo, descri&#231;&#227;o, mem&#243;ria, rascunhos de categoria/exposi&#231;&#227;o); tamanhos de miniaturas confirmados em <code>ThumbnailSizes</code> (<code>400 px</code> / <code>1200 px</code> e <code>Dp &gt;= 48.dp</code>). Validado com <code>RulesTest</code>, <code>SampleSizeTest</code>, <code>SaveCardRemoteTest</code> e <code>assembleDebug</code>.</li>
     </ul>
   </div>
   <div class="task" data-id="T091" data-area="AAP" data-prio="P0"><label class="task-head"><input type="checkbox" data-orig="0"><span><strong>T091</strong> <span class="badge b-area">AAP</span><span class="badge b-P0">P0</span> <span class="task-title">Executar compara&#231;&#227;o CNN vs MobileNetV2</span></span></label>

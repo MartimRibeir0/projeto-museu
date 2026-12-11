@@ -1,7 +1,16 @@
 package pt.ipleiria.museuvirtual.domain
 
+import java.io.EOFException
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.text.Normalizer
 import java.util.Locale
+import javax.net.ssl.SSLException
 
 /** Categoria da fotografia. fromAi = sugerida pelo modelo (T044/T066/T067: distinguir candidata IA de categoria humana). */
 data class Label(
@@ -108,6 +117,8 @@ data class Photo(
     val confirmedLabels: List<Label> get() = labels.filter { it.confirmed }
     val hasPendingAiLabels: Boolean get() = labels.any { it.isPendingAi }
     val hasCard: Boolean get() = title.isNotBlank() && !hasPendingAiLabels  // ficha completa: título preenchido e sem sugestões pendentes da IA
+    val isLocalDraft: Boolean get() = uri.startsWith("content:")
+    val dimensionsLabel: String? get() = if (width > 0 && height > 0) "$width × $height px" else null
 }
 
 data class Exhibition(val id: String, val name: String, val description: String, val photoIds: List<String>)
@@ -192,26 +203,159 @@ data class Device(
     val isOn: Boolean? = null,
 )
 
-/** Regras da ficha, iguais aos limites do backend (schemas.py). Devolve erro por campo; vazio = válida. */
+/** Regras da ficha, iguais aos limites do backend (schemas.py) mais limites de texto para UX legível (T090). Devolve erro por campo; vazio = válida. */
 object CardRules {
     const val TITLE_MAX = 200
+    const val DESCRIPTION_MAX = 1_000
+    const val MEMORY_MAX = 2_000
     const val LABEL_MAX = 50
     const val LABELS_MAX = 10
     const val EXHIBITION_MAX = 100
 
-    fun validate(title: String, labels: List<Label>, analysisInProgress: Boolean = false): Map<String, String> = buildMap {
+    fun validate(
+        title: String,
+        labels: List<Label>,
+        analysisInProgress: Boolean = false,
+        description: String = "",
+        memory: String = "",
+    ): Map<String, String> = buildMap {
         val trimmedTitle = title.trim()
         when {
             trimmedTitle.isEmpty() -> put("title", "O título é obrigatório.")
-            trimmedTitle.length > TITLE_MAX -> put("title", "Máximo $TITLE_MAX caracteres.")
+            trimmedTitle.length > TITLE_MAX -> put("title", "O título não pode exceder $TITLE_MAX caracteres.")
+        }
+        val trimmedDescription = description.trim()
+        if (trimmedDescription.length > DESCRIPTION_MAX) {
+            put("description", "A descrição não pode exceder $DESCRIPTION_MAX caracteres.")
+        }
+        val trimmedMemory = memory.trim()
+        if (trimmedMemory.length > MEMORY_MAX) {
+            put("memory", "A memória não pode exceder $MEMORY_MAX caracteres.")
         }
         val normalizedNames = labels.map { it.name.trim().lowercase(Locale.ROOT) }
+        val pendingCount = labels.count { it.isPendingAi }
         when {
             analysisInProgress -> put("labels", "Aguarda ou cancela a análise da IA antes de guardar a ficha.")
-            labels.size > LABELS_MAX -> put("labels", "Máximo $LABELS_MAX categorias.")
-            labels.any { it.name.isBlank() || it.name.trim().length > LABEL_MAX } -> put("labels", "Cada categoria tem 1 a $LABEL_MAX caracteres.")
+            labels.size > LABELS_MAX -> put("labels", "Máximo de $LABELS_MAX categorias por ficha.")
+            labels.any { it.name.isBlank() || it.name.trim().length > LABEL_MAX } -> put("labels", "Cada categoria deve ter entre 1 e $LABEL_MAX caracteres.")
             normalizedNames.size != normalizedNames.toSet().size -> put("labels", "Existem categorias repetidas.")
-            labels.any { it.isPendingAi } -> put("labels", "Aceita, edita ou rejeita todas as sugestões pendentes da IA antes de guardar.")
+            pendingCount > 0 -> put(
+                "labels",
+                if (pendingCount == 1) {
+                    "Aceita, edita ou rejeita a sugestão pendente da IA antes de guardar."
+                } else {
+                    "Aceita, edita ou rejeita as $pendingCount sugestões pendentes da IA antes de guardar."
+                },
+            )
+        }
+    }
+
+    /**
+     * Valida em tempo real o rascunho de nova categoria humana (`null` quando vazio ou válido).
+     * Permite promover uma sugestão pendente da IA com o mesmo nome mesmo quando já há `LABELS_MAX` etiquetas totais.
+     */
+    fun validateDraftLabel(currentLabels: List<Label>, rawName: String): String? {
+        if (rawName.isEmpty()) return null
+        val trimmed = rawName.trim()
+        if (trimmed.isEmpty()) return "A categoria não pode conter apenas espaços."
+        if (trimmed.length > LABEL_MAX) return "A categoria não pode exceder $LABEL_MAX caracteres."
+        val matching = currentLabels.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }
+        if (matching != null && matching.confirmed && !matching.fromAi) {
+            return "Esta categoria já está confirmada na ficha."
+        }
+        if (matching == null && currentLabels.size >= LABELS_MAX) {
+            return "Limite máximo de $LABELS_MAX categorias atingido."
+        }
+        return null
+    }
+
+    /** Valida em tempo real o nome de uma nova exposição (`null` quando vazio ou válido). */
+    fun validateDraftExhibition(rawName: String): String? {
+        if (rawName.isEmpty()) return null
+        val trimmed = rawName.trim()
+        if (trimmed.isEmpty()) return "O nome da exposição não pode conter apenas espaços."
+        if (trimmed.length > EXHIBITION_MAX) return "O nome da exposição não pode exceder $EXHIBITION_MAX caracteres."
+        return null
+    }
+}
+
+/** Classificação pura de falhas de rede/offline e formatação de mensagens compreensíveis em PT-PT (T090). */
+object NetworkErrors {
+    private val rawNetworkTokens = listOf(
+        "failed to connect",
+        "unable to resolve host",
+        "connection refused",
+        "network is unreachable",
+        "no route to host",
+        "software caused connection abort",
+        "connection reset",
+        "unexpected end of stream",
+        "cleartext communication",
+        "timed out",
+    )
+
+    fun isOffline(error: Throwable?): Boolean {
+        var cur = error
+        var depth = 0
+        while (cur != null && depth < 6) {
+            when (cur) {
+                is UnknownHostException,
+                is ConnectException,
+                is NoRouteToHostException,
+                is SocketTimeoutException,
+                is SocketException,
+                is SSLException,
+                is EOFException,
+                -> return true
+                is InterruptedIOException -> return true
+                is IOException -> {
+                    val msg = cur.message?.lowercase(Locale.ROOT).orEmpty()
+                    if (msg.startsWith("sem ligação") || msg.contains("demorou demasiado") || rawNetworkTokens.any { it in msg }) {
+                        return true
+                    }
+                }
+            }
+            cur = cur.cause
+            depth++
+        }
+        return false
+    }
+
+    fun isTimeout(error: Throwable?): Boolean {
+        var cur = error
+        var depth = 0
+        while (cur != null && depth < 6) {
+            if (cur is SocketTimeoutException) return true
+            val msg = cur.message?.lowercase(Locale.ROOT).orEmpty()
+            if (cur is InterruptedIOException || "timeout" in msg || "timed out" in msg) return true
+            cur = cur.cause
+            depth++
+        }
+        return false
+    }
+
+    /**
+     * Converte exceções técnicas de socket/rede em mensagens legíveis em português,
+     * preservando mensagens de domínio/servidor já formatadas (ex.: HTTP ou detalhe da IA).
+     */
+    fun toUserMessage(error: IOException, actionFallback: String): String {
+        if (isTimeout(error)) {
+            return "O servidor demorou demasiado a responder. $actionFallback"
+        }
+        val raw = error.message?.trim().orEmpty()
+        val lower = raw.lowercase(Locale.ROOT)
+        val hasRawSocketMessage = raw.isEmpty() ||
+            error is UnknownHostException ||
+            error is ConnectException ||
+            error is NoRouteToHostException ||
+            error is SocketException ||
+            error is EOFException ||
+            lower == "timeout" ||
+            rawNetworkTokens.any { it in lower }
+        return if (hasRawSocketMessage) {
+            "Sem ligação ao servidor. $actionFallback"
+        } else {
+            raw
         }
     }
 }

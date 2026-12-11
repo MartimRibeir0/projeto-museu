@@ -490,7 +490,8 @@ fun ManageExhibitionsScreen(
                                     )
                                     UriImage(
                                         uri = photo.thumbnailUri,
-                                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)),
+                                        modifier = Modifier.size(ThumbnailSizes.LIST_THUMB_DP).clip(RoundedCornerShape(6.dp)),
+                                        contentDescription = photo.title.ifBlank { "Miniatura sem título" },
                                     )
                                     Column(Modifier.weight(1f)) {
                                         Text(
@@ -569,7 +570,8 @@ fun ManageExhibitionsScreen(
                                 ) {
                                     UriImage(
                                         uri = photo.thumbnailUri,
-                                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)),
+                                        modifier = Modifier.size(ThumbnailSizes.LIST_THUMB_DP).clip(RoundedCornerShape(6.dp)),
+                                        contentDescription = photo.title.ifBlank { "Miniatura sem título" },
                                     )
                                     Column(Modifier.weight(1f)) {
                                         Text(
@@ -694,7 +696,8 @@ private fun ExhibitionRow(
                     previewPhotos.forEach { p ->
                         UriImage(
                             uri = p.thumbnailUri,
-                            modifier = Modifier.size(56.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)),
+                            modifier = Modifier.size(ThumbnailSizes.STRIP_THUMB_DP).aspectRatio(1f).clip(RoundedCornerShape(6.dp)),
+                            contentDescription = p.title.ifBlank { "Miniatura da exposição" },
                         )
                     }
                 }
