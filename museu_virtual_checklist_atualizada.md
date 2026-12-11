@@ -1,10 +1,17 @@
 # Museu Virtual Pessoal — Checklist (atualizada)
 
-Exportado em 18/11/2026, 16:10:33. Concluídas: 39/154. Última atualização: 27/11/2026.
+Exportado em 18/11/2026, 16:10:33. Concluídas: 53/154. Última atualização: 11/12/2026.
 PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
 > Prioridade P0 = bloqueante; P1 = importante; P2 = extra.
 
 ## Registo de progresso
+
+### 2026-12-02
+- **Feito:** T016 (mapa de navegação completo em `docs/android-navigation-map.md` e em `MuseuApp.kt` + `NavigationMapScreens.kt` com os 8 ecrãs: Início, Coleção, Nova Fotografia, Editar Ficha, Exposições, Museu, Controlo e Definições, todos navegáveis com dados fictícios e estados `Loading`/`Error`/`Empty`/`Content`; `testDebugUnitTest` e `assembleDebug` a passar).
+
+### 2026-12-01
+- **Feito:** T046, T047 (cliente HTTP/HTTPS Retrofit + OkHttp com cache HTTP em disco, Coil 2.7 com cache de miniaturas em memória/disco e cache local simples em JSON para fichas/exposições com TTL de 60s; `testDebugUnitTest` a passar).
+- **Atalho resolvido:** coleção, fichas e exposições na app Android já persistem localmente entre reinícios (`LocalCollectionCache` + `CachedPhotoRepository`) e as miniaturas usam `thumbnailUri` com cache sem repetir downloads.
 
 ### 2026-11-27
 - **Feito:** T038, T039 (testados no Samsung A55), T041, T042, T043, T044, T045 (app Android: navegação, coleção, seleção múltipla, ficha e camada de dados com dados fictícios; testado no emulador Pixel_8, 9 testes unitários a passar).
@@ -72,10 +79,11 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Definir decisão de motor Unity/Godot e integração UnityLibrary/cliente separado; caso XR falhe, registar teste e alternativa documentável.
   - **Aceitação:** Matriz de risco com data-limite de decisão.
   - **Prazo:** 2026-11-22
-- [ ] **T008 · Geral · P1** — Escolher fotografias de teste não sensíveis
+- [x] **T008 · Geral · P1** — Escolher fotografias de teste não sensíveis
   - **Passos:** Separar imagens públicas/licenciadas para testes e fotografias pessoais apenas por consentimento; preparar pelo menos 6 exemplos.
   - **Aceitação:** Pasta de amostras legalmente utilizável.
   - **Prazo:** 2026-11-22
+  - **Feito (2026-12-01):** 85 imagens de amostra em `app-android/app/src/main/assets/colecoes/` (`fotos_atoa`, `fotos_atoa_2`, `fotos_atoa_3`).
 - [ ] **T009 · Geral · P1** — Definir critérios de conclusão e métricas
   - **Passos:** Especificar evidência por tarefa, alvo provisório de macro-F1, teste galeria vs museu, latência de comando e tratamento de falhas.
   - **Aceitação:** Plano inicial de avaliação.
@@ -95,11 +103,11 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Aceitação:** APK de teste a abrir no Android.
   - **Prazo:** 2026-11-22
   - **Feito (2026-11-26):** Em vez da cena mínima, compilou-se logo o museu (`Assets/Editor/MuseumBuild.cs`, menu "Museu → 3. Build APK de teste"): IL2CPP, ARM64 + x86_64, minSdk 28 como a app, paisagem, build de desenvolvimento. APK de 179,5 MB (desenvolvimento, 2 arquiteturas) instalado no emulador Pixel_8: abre, mostra o museu e anda com o joystick touch; sem erros do Unity no logcat. **Falta:** FPS num telemóvel real (emulador não conta; ver T038).
-- [ ] **T013 · DDM · P0** — Criar base Android em Kotlin/Jetpack Compose
+- [x] **T013 · DDM · P0** — Criar base Android em Kotlin/Jetpack Compose
   - **Passos:** Criar projeto Empty Activity, Material 3, navegação mínima e packages data/domain/ui; fixar Gradle e SDK compatíveis.
   - **Aceitação:** App inicia no telemóvel.
   - **Prazo:** 2026-11-22
-  - **Em curso (2026-11-25):** `app-android/` com Compose + Material 3 e navegação inferior (Coleção, Nova fotografia, Exposições); `./gradlew assembleDebug testDebugUnitTest` passa; app arranca no emulador Pixel_8. Packages: só `ui/` por agora (`data/` e `domain/` entram quando houver API). **Falta:** testar num telemóvel real.
+  - **Feito (2026-12-01):** Estrutura completa com `data/` (`Dtos.kt`, `PhotoRepository.kt`), `domain/` (`Models.kt`) e `ui/` (`MuseuApp.kt`, `CollectionScreen.kt`, `NewPhotoScreen.kt`, `EditPhotoScreen.kt`, `ExhibitionsScreen.kt`, `PhotosViewModel.kt`); app validada no emulador Pixel_8 e no Samsung A55.
 - [x] **T014 · DDM · P0** — Fazer spike Unity ↔ Android Studio
   - **Passos:** Exportar Unity como projeto Gradle, identificar unityLibrary e launcher; incluir biblioteca num host Android, abrir fullscreen e regressar à Compose UI.
   - **Aceitação:** PoC abre/fecha Unity sem crash.
@@ -110,10 +118,11 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Aceitação:** Imagem escolhida e mostrada no Compose.
   - **Prazo:** 2026-11-22
   - **Feito (2026-11-25):** `app-android/app/src/main/java/pt/ipleiria/museuvirtual/ui/NewPhotoScreen.kt`: `PickVisualMedia.ImageOnly`, sem permissões; imagem 4000×3000 aberta reduzida (≤ 1600 px) e mostrada. Prova em `docs/evidencias/2026-11-25-photo-picker.png`. Limites do Uri (leitura temporária, copiar antes do upload) em `app-android/README.md`.
-- [ ] **T016 · DDM · P1** — Desenhar mapa de navegação
+- [x] **T016 · DDM · P1** — Desenhar mapa de navegação
   - **Passos:** Ecrãs Início, Coleção, Nova Fotografia, Editar Ficha, Exposições, Museu, Definições e Controlo; estados loading/erro/vazio.
   - **Aceitação:** Fluxo navegável com dados fictícios.
   - **Prazo:** 2026-11-22
+  - **Feito (2026-12-02):** Mapa documentado em `docs/android-navigation-map.md` e implementado em `ui/MuseuApp.kt` + `ui/NavigationMapScreens.kt` com 8 rotas (`inicio`, `colecao`, `nova`, `ficha/{id}`, `exposicoes`, `museu`, `controlo`, `definicoes`), 5 separadores inferiores com preservação de estado e estados `Loading`/`Error`/`Empty`/`Content` com dados fictícios (`FakePhotoRepository` + `DEFAULT_DEVICES`). Validado em `NavigationMapTest` (`testDebugUnitTest` + `assembleDebug`).
 - [ ] **T017 · AAP · P0** — Definir problema de classificação
   - **Passos:** Escolher 4–8 categorias visuais provisórias como praia, floresta e edifício; separar rótulos visuais de exposições pessoais como Família.
   - **Aceitação:** Lista de classes e critérios de rotulagem.
@@ -122,11 +131,11 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Inventariar origens, licenças, contagem e equilíbrio por classe; evitar fugas entre treino, validação e teste.
   - **Aceitação:** Ficha de dataset e exemplos revistos.
   - **Prazo:** 2026-11-22
-- [ ] **T019 · TEI · P0** — Selecionar stack backend e persistência
+- [x] **T019 · TEI · P0** — Selecionar stack backend e persistência
   - **Passos:** Proposta operacional: FastAPI + PostgreSQL + armazenamento local de ficheiros para MVP; confirmar equipa e limitações de alojamento.
   - **Aceitação:** ADR com opções e decisão.
   - **Prazo:** 2026-11-22
-  - **Em curso (2026-11-18):** ADR em `docs/adr/0001-backend-stack.md` (FastAPI + PostgreSQL + ficheiros locais). **Falta:** validação da equipa.
+  - **Feito (2026-12-01):** ADR em `docs/adr/0001-backend-stack.md` (FastAPI + PostgreSQL + ficheiros locais + Mosquitto) e stack já implementada e funcional (T051–T055).
 - [ ] **T020 · TEI · P0** — Inventariar hardware IoT
   - **Passos:** Escolher ESP32/alternativa, sensor de temperatura, relé/módulo de iluminação seguro, ventoinha baixa tensão e alimentação apropriada.
   - **Aceitação:** Lista de equipamentos, interfaces e custos.
@@ -265,12 +274,12 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Integrar Retrofit/OkHttp ou Ktor Client, timeouts, log em debug, serialização JSON e URL de desenvolvimento configurável.
   - **Aceitação:** Chamada GET de teste ao backend.
   - **Prazo:** 2026-11-29
-  - **Feito (2026-11-27):** OkHttp 4.12 (`data/ApiClient.kt`): timeouts (5 s ligação, 30 s leitura, 60 s envio), registo dos pedidos só em debug, JSON com org.json do Android (`data/Json.kt`, sem plugin). Endereço do servidor configurável na app (cartão "Servidor" no separador Museu 3D e no ecrã de erro da Coleção, com teste a `/health`); por omissão `http://127.0.0.1:8000` com `adb reverse tcp:8000 tcp:8000`. HTTP sem TLS só em debug (`usesCleartextTraffic` por build type; HTTPS em T075). `ApiPhotoRepository` substitui o fake (que fica para os testes). Testes em `JsonTest.kt`.
-- [ ] **T047 · DDM · P1** — Configurar cache local simples
+  - **Feito (2026-12-01):** `data/ApiClient.kt` com Retrofit 2.11 + OkHttp 4.12 + Gson (`MuseuApi` com `health`, `photos`, `exhibitions`, `devices`), timeouts (`15s` ligação / `30s` leitura e escrita), `HttpLoggingInterceptor` apenas em `BuildConfig.DEBUG`, `BuildConfig.API_BASE_URL` configurável via `-Pmuseu.apiBaseUrl` (omissão `http://10.0.2.2:8000/api/v1/`), permissão `INTERNET` e `usesCleartextTraffic` só em debug. Exposto em `AppGraph.api` e validado com `MockWebServer` em `ApiClientTest` (`GET /api/v1/health` e `GET /api/v1/photos`).
+- [x] **T047 · DDM · P1** — Configurar cache local simples
   - **Passos:** Room opcional para fichas/miniaturas, ou cache com Coil; evitar sincronização offline complexa no MVP.
   - **Aceitação:** Coleção carrega sem repetir downloads desnecessários.
   - **Prazo:** 2026-11-29
-  - **Atualização (2026-11-27):** Cache HTTP do OkHttp (50 MB em disco): as imagens revalidam-se por ETag em vez de se descarregarem outra vez. Falta cache das fichas para abrir sem rede.
+  - **Feito (2026-12-01):** Cache de imagens em memória (25%) e disco (`image_cache`, 64 MiB) com **Coil 2.7** (`AsyncImage` em `UriImage`, a carregar `thumbnailUri` na grelha), cache HTTP em disco no OkHttp (`http_cache`, 10 MiB em `ApiClient`) e cache local simples em JSON (`data/LocalCollectionCache.kt` + `CachedPhotoRepository` com TTL de 60s e preservação de rascunhos locais `content://` sem fila offline complexa). Validado com `testDebugUnitTest` (`BUILD SUCCESSFUL`, `LocalCollectionCacheTest` e `ApiClientTest`).
 - [ ] **T048 · AAP · P0** — Implementar pipeline de preparação de dados
   - **Passos:** Normalizar RGB e tamanhos, descartar duplicados, dividir por grupos relacionados em treino/validação/teste; documentar semente.
   - **Aceitação:** Script reproduzível sem leakage.
@@ -355,28 +364,32 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Usar ContentResolver para obter stream do Uri e enviar imagem por multipart com feedback de progresso; lidar com cancelamento.
   - **Aceitação:** Imagem nova aparece no backend.
   - **Prazo:** 2026-12-06
-  - **Feito (2026-11-27):** Upload `multipart/form-data` (campo `file`) para `POST /photos`. Antes de enviar a app reduz para ≤ 2560 px e converte para JPEG 88 (`jpegForUpload`): HEIC passa a funcionar (o backend só aceita JPEG/PNG/WebP), cabe nos 10 MB e não leva EXIF/GPS. Falhas por fotografia: as outras seguem e aparece "N fotografias não foram enviadas".
-- [ ] **T066 · DDM · P0** — Integrar endpoint de análise da IA
+  - **Feito (2026-12-02):** `data/MultipartUpload.kt`: `ContentResolverPhotoStreamOpener` lê o `Uri` (nome, MIME, tamanho) e `StreamingMultipartRequestBody` envia em blocos de 8 KiB com progresso (`UploadProgress`) e cancelamento (`InterruptedIOException`); `NewPhotoScreen` mostra barra de progresso e "Cancelar envio". Logger HTTP só com cabeçalhos em multipart. Testes em `MultipartUploadTest`.
+- [x] **T066 · DDM · P0** — Integrar endpoint de análise da IA
   - **Passos:** POST /photos/{id}/analyze; aceitar taskId e consultar estado até receber categorias/scores/versão do modelo.
   - **Aceitação:** UI exibe resposta real de IA.
   - **Prazo:** 2026-12-06
-- [ ] **T067 · DDM · P0** — Implementar revisão de etiquetas
+  - **Feito (2026-12-02):** `POST /photos/{id}/analyze` + polling de `GET /analysis/{taskId}` (`pending`/`running`/`done`/`failed`, 1 s, máx. 30 tentativas) em `CachedPhotoRepository.analyzePhoto`; ficha mostra estado, `taskId`, versão do modelo e permite cancelar/repetir. Testes em `AiAnalysisTest`.
+- [x] **T067 · DDM · P0** — Implementar revisão de etiquetas
   - **Passos:** Permitir aceitar/rejeitar/editar sugestões e não mostrar confiança como certeza; bloquear gravação de fichas incompletas.
   - **Aceitação:** Categorias humanas ficam distintas das candidatas.
   - **Prazo:** 2026-12-06
+  - **Feito (2026-12-02):** `domain/LabelReview` (aceitar/rejeitar/editar/adicionar); sugestões IA separadas das categorias da ficha ("aceite (IA)" vs "humana"); score só como relevância qualitativa, nunca percentagem; `CardRules` bloqueia gravação com sugestões pendentes ou análise em curso.
 - [x] **T068 · DDM · P0** — Guardar e editar ficha no backend
   - **Passos:** PUT/PATCH foto com título, memória, tags confirmadas, exposição; mostrar sucesso/erro e garantir consistência.
   - **Aceitação:** Atualizar ficha sobrevive a reinício da app.
   - **Prazo:** 2026-12-06
-  - **Feito (2026-11-27):** "Guardar ficha" faz `PATCH /photos/{id}` (título, descrição, memória, categorias) e acerta as exposições com `PUT`/`DELETE /exhibitions/{id}/photos/{photoId}` (entra no fim da exposição); "Nova exposição" na ficha faz `POST /exhibitions`. Apagar → `DELETE /photos/{id}`. Erros de rede aparecem numa snackbar e a ficha fica como estava.
-- [ ] **T069 · DDM · P0** — Criar grelha de coleção com Coil
+  - **Feito (2026-12-02):** `saveCard` faz `PATCH /photos/{id}` (título, descrição, memória, etiquetas confirmadas) e sincroniza exposições (`PUT`/`DELETE /exhibitions/{id}/photos/{photoId}`), resolvendo exposições locais para UUID; mensagens de sucesso/erro na ficha e cache local atualizada. Testes em `SaveCardRemoteTest`.
+- [x] **T069 · DDM · P0** — Criar grelha de coleção com Coil
   - **Passos:** Mostrar miniaturas, filtros simples por categoria/exposição, abrir detalhe e eliminar quando autorizado.
   - **Aceitação:** Fotos do backend visíveis e editáveis.
   - **Prazo:** 2026-12-06
-- [ ] **T070 · DDM · P0** — Criar botão Entrar no Museu com contexto
+  - **Feito (2026-12-02):** `CollectionScreen`: grelha com miniaturas Coil (`thumbnailUri`), filtros por exposição e categoria confirmada, abrir ficha e eliminar no servidor com confirmação (`DELETE /photos/{id}`). Testes em `CollectionGridAndDeleteTest`.
+- [x] **T070 · DDM · P0** — Criar botão Entrar no Museu com contexto
   - **Passos:** Passar exhibitionId/user/session de forma definida ao Unity; não transmitir fotografia em memória se a API resolver por IDs.
   - **Aceitação:** Cena abre na exposição certa.
   - **Prazo:** 2026-12-06
+  - **Feito (2026-12-02):** `ui/MuseumLaunchContext.kt`: "Entrar no Museu" passa ao Unity só `exhibitionId`, `exhibitionIds`, `userId`, `sessionToken`, `apiBaseUrl` (+ JSON `museumContext`), sem imagens em memória; token nunca em logs (`toRedactedLogSummary`). Testes em `MuseumLaunchContextTest`.
 - [ ] **T071 · AAP · P0** — Guardar artefactos do modelo e metadados
   - **Passos:** Exportar modelo escolhido provisoriamente, classes, preprocessamento e modelVersion; evitar treinar com fotos de utilizadores por omissão.
   - **Aceitação:** Um artefacto reprodutível e versionado.
@@ -445,18 +458,21 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Ajustar intensidade, sombras/baked lights, cor das paredes e legibilidade das fotografias; testar FPS real.
   - **Aceitação:** Estética final sem travagens significativas.
   - **Prazo:** 2026-12-13
-- [ ] **T087 · DDM · P0** — CRUD de exposições em Compose
+- [x] **T087 · DDM · P0** — CRUD de exposições em Compose
   - **Passos:** Criar, renomear, listar e apagar exposições; associar/desassociar fotos sem duplicar ficheiros.
   - **Aceitação:** Exposições refletidas no Unity.
   - **Prazo:** 2026-12-13
-- [ ] **T088 · DDM · P0** — Reorganizar ordem da coleção
+  - **Feito (2026-12-02):** `ManageExhibitionsScreen`: criar, listar, renomear/editar descrição e apagar exposições (fotos mantêm-se), associar/desassociar fotos por ID sem duplicar ficheiros (`POST`/`PATCH`/`DELETE /exhibitions`). Testes em `ExhibitionsCrudTest`. **Falta:** confirmar reflexo no Unity (T059/T084).
+- [x] **T088 · DDM · P0** — Reorganizar ordem da coleção
   - **Passos:** Permitir escolher ordem de apresentação de fotos ou posição lógica de slot, gravada no backend.
   - **Aceitação:** Ordem estável após reinício.
   - **Prazo:** 2026-12-13
-- [ ] **T089 · DDM · P1** — Pesquisa e filtros básicos
+  - **Feito (2026-12-02):** Backend: coluna `photos.position` (migração `a81f3b72c910_add_photo_position.py`) e `PUT /photos/order`; app: modo "Ordenar" na coleção e "Slots" por exposição (`position` em `PUT /exhibitions/{id}/photos/{photoId}`), persistido no servidor e na cache. Testes em `CollectionReorderTest` e `backend/tests/test_api.py`.
+- [x] **T089 · DDM · P1** — Pesquisa e filtros básicos
   - **Passos:** Pesquisar por título e filtrar por categoria confirmada ou exposição; não incluir pesquisa semântica como requisito inicial.
   - **Aceitação:** Encontrar foto por título e categoria.
   - **Prazo:** 2026-12-13
+  - **Feito (2026-12-02):** Pesquisa por título (sem acentos/maiúsculas) e filtros por categoria confirmada e exposição (`domain/CollectionFilter`); API aceita `q`, `label`, `exhibition_id` em `GET /photos`. Sem pesquisa semântica.
 - [ ] **T090 · DDM · P1** — Melhorar UX e acessibilidade da ficha
   - **Passos:** Textos legíveis, estados sem rede, validações e navegação acessível; confirmar tamanho de miniaturas.
   - **Aceitação:** Percurso realizável sem instruções externas.
@@ -525,19 +541,21 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Criar interface para frameId↔physicalFrameId e atualização de foto impressa declarada manualmente.
   - **Aceitação:** Troca manual atualiza a moldura virtual correspondente.
   - **Prazo:** 2026-12-20
-- [ ] **T106 · TEI · P0** — Definir topologia MQTT definitiva
+- [x] **T106 · TEI · P0** — Definir topologia MQTT definitiva
   - **Passos:** Tópicos commands/{deviceId}, status/{deviceId}, readings/{deviceId}, ack/{deviceId}; payload com commandId e timestamps.
   - **Aceitação:** Contrato versionado e validado.
   - **Prazo:** 2026-12-20
+  - **Feito (2026-12-01):** Topologia `museu/v1` definida em `contracts/v1.md` e implementada/testada em `backend/app/mqtt.py` e `iot/simulator.py`.
 - [ ] **T107 · TEI · P0** — Implementar máquina de estados de comando
   - **Passos:** requested→sent→confirmed/failed/timeout; confirmação de transporte ≠ confirmação física; persistir histórico e tentativas.
   - **Aceitação:** Sequência coerente nos logs.
   - **Prazo:** 2026-12-20
   - **Em curso (2026-11-25):** `requested` (broker indisponível) → `sent` (broker aceitou) → `confirmed` (ack `applied` com estado observado igual ao pedido) / `failed` (`rejected` ou estado diferente) / `timeout` (ack `expired` ou sem ack até `expiresAt`, avaliado ao ler). **Falta:** histórico de transições e tentativas/reenvio.
-- [ ] **T108 · TEI · P0** — Implementar deduplicação e idempotência
+- [x] **T108 · TEI · P0** — Implementar deduplicação e idempotência
   - **Passos:** Cada pedido inclui commandId, estado desejado e expiração; dispositivo ignora repetidos antigos e evita alternância ambígua.
   - **Aceitação:** Enviar repetido mantém mesmo estado.
   - **Prazo:** 2026-12-20
+  - **Feito (2026-12-01):** Idempotência por `commandId` na API (`backend/tests/test_api.py::test_commands_idempotent`) e deduplicação/expiração no simulador (`iot/simulator.py`, `iot/test_simulator.py`).
 - [ ] **T109 · TEI · P0** — Implementar resiliência MQTT
   - **Passos:** Reconnect, disponibilidade, heartbeat, timeout, leitura obsoleta e sincronização após restabelecer rede.
   - **Aceitação:** Offline aparece e volta a estado atual.

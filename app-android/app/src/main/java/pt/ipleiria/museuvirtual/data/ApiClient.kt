@@ -1,106 +1,158 @@
 package pt.ipleiria.museuvirtual.data
 
-import android.content.Context
-import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import okhttp3.Cache
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
+import okhttp3.logging.HttpLoggingInterceptor
 import pt.ipleiria.museuvirtual.BuildConfig
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.create
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.Multipart
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Part
+import retrofit2.http.Path
+import retrofit2.http.Query
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** Erro da API com mensagem para mostrar à pessoa (sem detalhes técnicos). */
-class ApiException(message: String, val code: Int = 0) : IOException(message)
+/** Contrato HTTP da API do Museu Virtual (`backend/app/routers/`). */
+interface MuseuApi {
+    @GET("health")
+    suspend fun health(): HealthDto
 
-/** Endereço do servidor (ex.: http://192.168.1.20:8000), guardado no telemóvel; a API está em <servidor>/api/v1. */
-class ServerSettings(context: Context) {
-    private val prefs = context.getSharedPreferences("servidor", Context.MODE_PRIVATE)
-    var url: String
-        get() = prefs.getString("url", null) ?: BuildConfig.DEFAULT_SERVER
-        set(v) = prefs.edit().putString("url", normalize(v)).apply()
+    @GET("photos")
+    suspend fun listPhotos(
+        @Query("exhibition_id") exhibitionId: String? = null,
+        @Query("label") label: String? = null,
+        @Query("q") titleQuery: String? = null,
+    ): List<PhotoDto>
 
-    val apiBase get() = "$url/api/v1"
+    @PUT("photos/order")
+    suspend fun reorderPhotos(@Body body: PhotoOrderInDto): List<PhotoDto>
 
-    companion object {
-        /** "192.168.1.20:8000/" -> "http://192.168.1.20:8000". */
-        fun normalize(v: String): String {
-            val t = v.trim().trimEnd('/')
-            return if (t.startsWith("http://") || t.startsWith("https://")) t else "http://$t"
-        }
-    }
+    @Multipart
+    @POST("photos")
+    suspend fun uploadPhoto(@Part file: MultipartBody.Part): PhotoDto
+
+    @POST("photos/{id}/analyze")
+    suspend fun analyzePhoto(@Path("id") id: String): AnalysisTaskDto
+
+    @GET("analysis/{taskId}")
+    suspend fun getAnalysis(@Path("taskId") taskId: String): AnalysisTaskDto
+
+    @GET("photos/{id}")
+    suspend fun getPhoto(@Path("id") id: String): PhotoDto
+
+    @PATCH("photos/{id}")
+    suspend fun updatePhoto(@Path("id") id: String, @Body body: PhotoUpdateDto): PhotoDto
+
+    @DELETE("photos/{id}")
+    suspend fun deletePhoto(@Path("id") id: String)
+
+    @GET("exhibitions")
+    suspend fun listExhibitions(): List<ExhibitionDto>
+
+    @POST("exhibitions")
+    suspend fun createExhibition(@Body body: ExhibitionInDto): ExhibitionDto
+
+    @PATCH("exhibitions/{id}")
+    suspend fun updateExhibition(
+        @Path("id") id: String,
+        @Body body: ExhibitionUpdateDto,
+    ): ExhibitionDto
+
+    @DELETE("exhibitions/{id}")
+    suspend fun deleteExhibition(@Path("id") id: String)
+
+    @PUT("exhibitions/{exhibitionId}/photos/{photoId}")
+    suspend fun putExhibitionPhoto(
+        @Path("exhibitionId") exhibitionId: String,
+        @Path("photoId") photoId: String,
+        @Body body: PositionInDto,
+    ): ExhibitionDto
+
+    @DELETE("exhibitions/{exhibitionId}/photos/{photoId}")
+    suspend fun removeExhibitionPhoto(
+        @Path("exhibitionId") exhibitionId: String,
+        @Path("photoId") photoId: String,
+    )
+
+    @GET("devices")
+    suspend fun listDevices(): List<DeviceDto>
 }
 
-/** Cliente HTTP da API (T046): timeouts, cache em disco das imagens (T047) e registo dos pedidos em debug. */
-class ApiClient(private val server: ServerSettings, cacheDir: File) {
-    val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)  // upload de fotografias
-        .cache(Cache(File(cacheDir, "http"), 50L shl 20))  // as imagens revalidam-se (ETag) em vez de vir outra vez
-        .apply {
-            if (BuildConfig.DEBUG) addInterceptor { chain ->
-                val r = chain.proceed(chain.request())
-                Log.d("Api", "${chain.request().method} ${chain.request().url.encodedPath} -> ${r.code}${if (r.cacheResponse != null) " (cache)" else ""}")
-                r
+/**
+ * Cliente HTTP/HTTPS configurado com timeouts, serialização JSON (Gson) e logging apenas em debug (T046).
+ * O URL base é configurável via `museu.apiBaseUrl` no Gradle (por omissão `http://10.0.2.2:8000/api/v1/`).
+ */
+object ApiClient {
+    const val CONNECT_TIMEOUT_SECONDS = 15L
+    const val READ_TIMEOUT_SECONDS = 30L
+    const val WRITE_TIMEOUT_SECONDS = 30L
+    const val DEFAULT_HTTP_CACHE_BYTES = 10L * 1024 * 1024 // 10 MiB
+
+    private val defaultGson: Gson by lazy { GsonBuilder().create() }
+    private val defaultOkHttpClient: OkHttpClient by lazy { createOkHttpClient() }
+    private val defaultApi: MuseuApi by lazy { createApiInstance(BuildConfig.API_BASE_URL, defaultOkHttpClient) }
+
+    fun createOkHttpClient(
+        isDebug: Boolean = BuildConfig.DEBUG,
+        cacheDir: File? = null,
+        cacheMaxBytes: Long = DEFAULT_HTTP_CACHE_BYTES,
+    ): OkHttpClient {
+        val logging = HttpLoggingInterceptor().apply {
+            level = if (isDebug) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
+        }
+        val selectiveLogging = okhttp3.Interceptor { chain ->
+            val req = chain.request()
+            // Não ler corpos multipart no logger para preservar o streaming e o progresso real de upload (T065).
+            val isMultipart = req.body?.contentType()?.type.equals("multipart", ignoreCase = true)
+            if (isMultipart && isDebug) {
+                HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.HEADERS }.intercept(chain)
+            } else {
+                logging.intercept(chain)
             }
         }
-        .build()
-
-    /** Caminho da API ("/photos") ou já com /api/v1 (fileUrl do backend) -> URL completo. */
-    fun url(path: String) = when {
-        path.startsWith("http") -> path
-        path.startsWith("/api/") -> server.url + path
-        else -> server.apiBase + path
-    }
-
-    suspend fun get(path: String): String = call(Request.Builder().url(url(path)).build())!!
-
-    suspend fun send(method: String, path: String, body: JSONObject? = null): String? =
-        call(Request.Builder().url(url(path)).method(method, body?.toString()?.toRequestBody(JSON) ?: if (method == "DELETE") null else EMPTY).build())
-
-    suspend fun upload(jpeg: ByteArray): String {
-        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("file", "foto.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
+        return OkHttpClient.Builder()
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .apply {
+                if (cacheDir != null && cacheMaxBytes > 0L) {
+                    cache(Cache(cacheDir, cacheMaxBytes))
+                }
+            }
+            .addInterceptor(selectiveLogging)
             .build()
-        return call(Request.Builder().url(url("/photos")).post(body).build())!!
     }
 
-    suspend fun bytes(path: String): ByteArray = withContext(Dispatchers.IO) {
-        http.newCall(Request.Builder().url(url(path)).build()).execute().use {
-            if (!it.isSuccessful) throw ApiException("Imagem indisponível (${it.code})", it.code)
-            it.body!!.bytes()
+    fun create(
+        baseUrl: String = BuildConfig.API_BASE_URL,
+        client: OkHttpClient = defaultOkHttpClient,
+    ): MuseuApi {
+        return if (baseUrl == BuildConfig.API_BASE_URL && client == defaultOkHttpClient) {
+            defaultApi
+        } else {
+            createApiInstance(baseUrl, client)
         }
     }
 
-    private suspend fun call(req: Request): String? = withContext(Dispatchers.IO) {
-        val res = try {
-            http.newCall(req).execute()
-        } catch (e: IOException) {
-            throw ApiException("Sem ligação ao servidor (${server.url}).")
-        }
-        res.use {
-            val text = it.body?.string()
-            if (!it.isSuccessful) throw ApiException(detail(text) ?: "Erro do servidor (${it.code}).", it.code)
-            text
-        }
-    }
-
-    private fun detail(text: String?): String? = try {
-        JSONObject(text ?: "").optString("detail").takeIf { it.isNotBlank() && !it.startsWith("[") }
-    } catch (_: Exception) {
-        null
-    }
-
-    private companion object {
-        val JSON = "application/json".toMediaType()
-        val EMPTY: RequestBody = ByteArray(0).toRequestBody(null)
+    private fun createApiInstance(baseUrl: String, client: OkHttpClient): MuseuApi {
+        val normalizedUrl = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+        return Retrofit.Builder()
+            .baseUrl(normalizedUrl)
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create(defaultGson))
+            .build()
+            .create()
     }
 }
+

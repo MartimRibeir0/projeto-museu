@@ -49,3 +49,9 @@ museum-unity/.utmp/
 Thumbs.db
 ~$*
 
+# Graphify
+graphify-out/
+.graphify_*
+
+# Kotlin (sessões do compilador)
+.kotlin/

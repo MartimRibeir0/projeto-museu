@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -41,6 +40,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,28 +56,48 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ipleiria.museuvirtual.BuildConfig
+import pt.ipleiria.museuvirtual.domain.Exhibition
+import pt.ipleiria.museuvirtual.domain.Photo
 
 /**
- * Abre o museu 3D do Unity em ecrã inteiro; "Voltar" no Unity fecha-o e regressa aqui (T014).
- * vr = true arranca já em modo RV para óculos tipo Cardboard (lido em VrMode.cs).
- * remoteToken: o do link do telemóvel-comando, para o link partilhado aqui servir sempre (RemotePad.cs).
- * rooms: chaves das salas escolhidas ("api:<id>" = exposição do backend, "asset:<id>" = coleção do APK).
- * O Unity recebe só ids e o apiBaseUrl (contrato v1 §5): monta primeiro as exposições, pela ordem dada, depois as do APK.
+ * Abre a Activity do Unity (`UnityPlayerGameActivity`) passando apenas contexto de sessão e IDs de exposição (`contracts/v1.md` §5, T070):
+ * - Envia `exhibitionId`, `exhibitionIds`, `userId`, `sessionToken` e `apiBaseUrl` (mais JSON `museumContext`).
+ * - NUNCA transmite fotografias/bitmaps em memória no `Intent`; o Unity resolve exposições e texturas pela API.
  */
-fun openMuseum3D(context: Context, rooms: List<String>, vr: Boolean = false) {
-    fun ids(prefix: String) = rooms.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.toTypedArray()
-    // Por nome: a app compila sem o módulo do Unity (ver settings.gradle.kts).
-    context.startActivity(
-        Intent().setClassName(context, "com.unity3d.player.UnityPlayerGameActivity")
-            .putExtra("vr", vr)
-            .putExtra("collections", ids("asset:"))
-            .putExtra("exhibitions", ids("api:"))
-            .putExtra("apiBaseUrl", AppGraph.server.apiBase)
-            .putExtra("remoteToken", RemoteLink.token(context))
+fun openMuseumWithExhibition(
+    context: Context,
+    exhibitionId: String,
+    exhibitionIds: List<String> = listOf(exhibitionId),
+    vr: Boolean = false,
+    legacyCollections: List<String> = emptyList(),
+) {
+    val launchContext = MuseumLaunchContext(
+        exhibitionId = exhibitionId,
+        exhibitionIds = exhibitionIds.ifEmpty { listOf(exhibitionId) },
+        apiBaseUrl = MuseumLaunchContext.normalizeApiBaseUrl(BuildConfig.API_BASE_URL),
+        userId = MuseumSessionStore.userId(context),
+        sessionToken = MuseumSessionStore.sessionToken(context),
+        vr = vr,
+        remoteToken = RemoteLink.token(context),
+        legacyCollections = legacyCollections,
+    )
+    context.startActivity(MuseumLaunchContext.buildUnityIntent(context.packageName, launchContext))
+}
+
+/** Mantido por compatibilidade com chamadas legadas por coleções de assets. */
+fun openMuseum3D(context: Context, collections: List<String>, vr: Boolean = false) {
+    val primary = collections.firstOrNull() ?: return
+    openMuseumWithExhibition(
+        context = context,
+        exhibitionId = primary,
+        exhibitionIds = collections,
+        vr = vr,
+        legacyCollections = collections,
     )
 }
 
@@ -89,12 +109,30 @@ fun shareRemoteLink(context: Context, url: String) {
     context.startActivity(Intent.createChooser(send, "Enviar link do comando"))
 }
 
-/** Sala que se pode pôr no museu: exposição do backend ou coleção do APK. cover = URL ou caminho nos assets. */
-private data class Room(val key: String, val title: String, val count: Int, val cover: String?)
-
 @Composable
-fun ExhibitionsScreen(vm: PhotosViewModel) {
+fun ExhibitionsScreen(vm: PhotosViewModel? = null) {
     val context = LocalContext.current
+    LaunchedEffect(vm) { vm?.refresh() }
+
+    val exhibitions = if (vm != null) {
+        val list by vm.exhibitions.collectAsStateWithLifecycle()
+        list
+    } else {
+        emptyList()
+    }
+    val photos = if (vm != null) {
+        val list by vm.photos.collectAsStateWithLifecycle()
+        list
+    } else {
+        emptyList()
+    }
+    val preselectedExhibitionId = if (vm != null) {
+        val sel by vm.selectedMuseumExhibitionId.collectAsStateWithLifecycle()
+        sel
+    } else {
+        null
+    }
+
     // Android 17+: pedir "rede local" antes de abrir o museu/partilhar, senão o comando nunca liga.
     // O museu abre na mesma se a pessoa recusar (só o telemóvel-comando deixa de funcionar).
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -110,18 +148,37 @@ fun ExhibitionsScreen(vm: PhotosViewModel) {
             askLocalNetwork.launch(LOCAL_NETWORK)
         }
     }
+
     var link by remember { mutableStateOf(RemoteLink.url(context)) }
     var hotspot by remember { mutableStateOf(RemoteLink.isHotspotHost()) }
-    val bundled = remember { loadCollections(context.assets) }
-    val exhibitions by vm.exhibitions.collectAsStateWithLifecycle()
-    val photos by vm.photos.collectAsStateWithLifecycle()
-    val thumbs = photos.associate { it.id to it.uri }
-    val collections = exhibitions.filter { it.photoIds.isNotEmpty() }.map { Room("api:${it.id}", it.name, it.photoIds.size, thumbs[it.photoIds.first()]) } +
-        bundled.map { Room("asset:${it.id}", it.title, it.photos.size, it.photos.firstOrNull()) }
-    var chosen by rememberSaveable { mutableStateOf(ArrayList<String>()) }  // ArrayList: guarda-se no Bundle
-    val selected = collections.map { it.key }.filter { it in chosen }
-    val photoCount = collections.filter { it.key in chosen }.sumOf { it.count }
-    val canOpen = BuildConfig.HAS_UNITY && selected.isNotEmpty()
+
+    val assetCollections = remember { loadCollections(context.assets) }
+    var chosenExhibitions by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    var chosenAssets by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+
+    // Pré-seleciona a exposição vinda do separador Exposições (ou a 1.ª disponível).
+    LaunchedEffect(preselectedExhibitionId, exhibitions) {
+        if (preselectedExhibitionId != null && exhibitions.any { it.id == preselectedExhibitionId }) {
+            if (preselectedExhibitionId !in chosenExhibitions) {
+                chosenExhibitions = arrayListOf(preselectedExhibitionId)
+            }
+        } else if (chosenExhibitions.isEmpty() && exhibitions.isNotEmpty()) {
+            chosenExhibitions = arrayListOf(exhibitions.first().id)
+        }
+    }
+
+    val selectedExhibitionIds = exhibitions.map { it.id }.filter { it in chosenExhibitions }
+    val selectedAssetIds = assetCollections.map { it.id }.filter { it in chosenAssets }
+    val photoById = remember(photos) { photos.associateBy { it.id } }
+
+    val totalSelectedPhotos = selectedExhibitionIds.sumOf { exId ->
+        exhibitions.firstOrNull { it.id == exId }?.photoIds?.size ?: 0
+    } + assetCollections.filter { it.id in selectedAssetIds }.sumOf { it.photos.size }
+
+    val primaryExhibitionId = selectedExhibitionIds.firstOrNull() ?: selectedAssetIds.firstOrNull()
+    val allTargetIds = (selectedExhibitionIds + selectedAssetIds).distinct()
+    val canOpen = BuildConfig.HAS_UNITY && primaryExhibitionId != null
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -129,67 +186,125 @@ fun ExhibitionsScreen(vm: PhotosViewModel) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Museu 3D", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                if (BuildConfig.HAS_UNITY) "Escolhe as coleções e entra no museu. Cada coleção é uma sala."
-                else "Esta build não inclui o museu 3D (exportar do Unity: museum-unity/README.md).",
+                if (BuildConfig.HAS_UNITY) {
+                    "Escolhe a exposição e toca em Entrar no Museu. A app envia apenas os IDs e o contexto de sessão ao Unity."
+                } else {
+                    "Esta build não inclui o museu 3D (exportar do Unity: museum-unity/README.md)."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        // ---- coleções ----
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Coleções", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (collections.isNotEmpty()) {
-                val all = selected.size == collections.size
-                TextButton(onClick = { chosen = if (all) ArrayList() else ArrayList(collections.map { it.key }) }) {
-                    Text(if (all) "Limpar" else "Selecionar todas")
+        // ---- Exposições da API / utilizador (T070) ----
+        if (exhibitions.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("As tuas exposições", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                val allExSelected = selectedExhibitionIds.size == exhibitions.size
+                TextButton(
+                    onClick = {
+                        chosenExhibitions = if (allExSelected) ArrayList() else ArrayList(exhibitions.map { it.id })
+                    },
+                ) {
+                    Text(if (allExSelected) "Limpar" else "Selecionar todas")
                 }
             }
-        }
-        if (collections.isEmpty()) Text("Sem coleções na app.", color = MaterialTheme.colorScheme.error)
-        if (exhibitions.none { it.photoIds.isNotEmpty() }) Text(
-            "As tuas exposições aparecem aqui quando tiverem fotografias (na ficha de cada fotografia, escolhe a exposição).",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        collections.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { c ->
-                    CollectionCard(c, checked = c.key in chosen, Modifier.weight(1f)) { on ->
-                        chosen = ArrayList(if (on) chosen + c.key else chosen - c.key)
+            exhibitions.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { ex ->
+                        val coverPhoto = ex.photoIds.firstNotNullOfOrNull { photoById[it] }
+                        ExhibitionLaunchCard(
+                            exhibition = ex,
+                            coverThumbnailUri = coverPhoto?.thumbnailUri,
+                            checked = ex.id in chosenExhibitions,
+                            modifier = Modifier.weight(1f),
+                        ) { on ->
+                            chosenExhibitions = ArrayList(if (on) chosenExhibitions + ex.id else chosenExhibitions - ex.id)
+                            vm?.selectMuseumExhibition(chosenExhibitions.firstOrNull())
+                        }
                     }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
 
-        // ---- entrar ----
+        // ---- Coleções de demonstração incluídas nos assets ----
+        if (assetCollections.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Coleções de demonstração", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                val allAssets = selectedAssetIds.size == assetCollections.size
+                TextButton(
+                    onClick = {
+                        chosenAssets = if (allAssets) ArrayList() else ArrayList(assetCollections.map { it.id })
+                    },
+                ) {
+                    Text(if (allAssets) "Limpar" else "Selecionar todas")
+                }
+            }
+            assetCollections.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { c ->
+                        CollectionCard(c, checked = c.id in chosenAssets, Modifier.weight(1f)) { on ->
+                            chosenAssets = ArrayList(if (on) chosenAssets + c.id else chosenAssets - c.id)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+
+        // ---- Entrar no Museu com contexto (T070) ----
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val primaryName = exhibitions.firstOrNull { it.id == primaryExhibitionId }?.name
+                    ?: assetCollections.firstOrNull { it.id == primaryExhibitionId }?.title
                 Text(
-                    if (selected.isEmpty()) "Seleciona pelo menos uma coleção."
-                    else "${selected.size} ${if (selected.size == 1) "sala" else "salas"} · $photoCount fotografias",
+                    if (primaryExhibitionId == null) {
+                        "Seleciona pelo menos uma exposição para entrar no museu."
+                    } else {
+                        "Exposição inicial: ${primaryName ?: primaryExhibitionId} · ${allTargetIds.size} ${if (allTargetIds.size == 1) "exposição" else "exposições"} ($totalSelectedPhotos fotografias por ID)"
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Button(
-                    onClick = { withLocalNetwork { openMuseum3D(context, selected) } },
+                    onClick = {
+                        val targetPrimary = primaryExhibitionId ?: return@Button
+                        withLocalNetwork {
+                            openMuseumWithExhibition(
+                                context = context,
+                                exhibitionId = targetPrimary,
+                                exhibitionIds = allTargetIds,
+                                vr = false,
+                                legacyCollections = selectedAssetIds,
+                            )
+                        }
+                    },
                     enabled = canOpen,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Visitar museu 3D")
+                    Text("Entrar no Museu")
                 }
                 OutlinedButton(
-                    onClick = { withLocalNetwork { openMuseum3D(context, selected, vr = true) } },
+                    onClick = {
+                        val targetPrimary = primaryExhibitionId ?: return@OutlinedButton
+                        withLocalNetwork {
+                            openMuseumWithExhibition(
+                                context = context,
+                                exhibitionId = targetPrimary,
+                                exhibitionIds = allTargetIds,
+                                vr = true,
+                                legacyCollections = selectedAssetIds,
+                            )
+                        }
+                    },
                     enabled = canOpen,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Visitar em RV (óculos Cardboard)") }
+                ) { Text("Entrar no Museu em RV (Cardboard)") }
             }
         }
-
-        ServerCard(onSaved = { vm.refresh() })
 
         // ---- comandos ----
         OutlinedCard {
@@ -256,13 +371,56 @@ private fun HelpLine(label: String, text: String) {
     }
 }
 
-/** Cartão da sala: capa (1.ª fotografia), nome e n.º de fotografias; tocar marca/desmarca. */
 @Composable
-private fun CollectionCard(c: Room, checked: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+private fun ExhibitionLaunchCard(
+    exhibition: Exhibition,
+    coverThumbnailUri: String?,
+    checked: Boolean,
+    modifier: Modifier,
+    onChange: (Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedCard(
+        modifier.toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
+        border = if (checked) BorderStroke(2.dp, colors.primary) else CardDefaults.outlinedCardBorder(),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(colors.surfaceVariant)) {
+            if (!coverThumbnailUri.isNullOrBlank()) {
+                UriImage(coverThumbnailUri, Modifier.fillMaxSize())
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "${exhibition.photoIds.size} fotos",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+            if (checked) {
+                Icon(
+                    Icons.Filled.CheckCircle, contentDescription = "Selecionada", tint = colors.primary,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp)
+                        .background(colors.surface, CircleShape),
+                )
+            }
+        }
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(exhibition.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${exhibition.photoIds.size} ${if (exhibition.photoIds.size == 1) "fotografia" else "fotografias"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Cartão da coleção de demonstração (assets): capa (1.ª fotografia), nome e n.º de fotografias; tocar marca/desmarca. */
+@Composable
+private fun CollectionCard(c: Collection, checked: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
     val assets = LocalContext.current.assets
-    val fromApi = c.cover?.startsWith("http") == true
-    val thumb by produceState<ImageBitmap?>(null, c.cover) {
-        value = c.cover?.takeIf { !fromApi }?.let { withContext(Dispatchers.IO) { loadThumbnail(assets, it, 400) } }
+    val thumb by produceState<ImageBitmap?>(null, c.id) {
+        value = c.photos.firstOrNull()?.let { withContext(Dispatchers.IO) { loadThumbnail(assets, it, 400) } }
     }
     val colors = MaterialTheme.colorScheme
     OutlinedCard(
@@ -270,7 +428,6 @@ private fun CollectionCard(c: Room, checked: Boolean, modifier: Modifier, onChan
         border = if (checked) BorderStroke(2.dp, colors.primary) else CardDefaults.outlinedCardBorder(),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(colors.surfaceVariant)) {
-            if (fromApi) UriImage(c.cover!!, Modifier.fillMaxSize())
             thumb?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             if (checked) {
                 Icon(
@@ -282,7 +439,7 @@ private fun CollectionCard(c: Room, checked: Boolean, modifier: Modifier, onChan
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text((if (c.key.startsWith("api:")) "Exposição · " else "") + "${c.count} fotografias", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text("${c.photos.size} fotografias", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }

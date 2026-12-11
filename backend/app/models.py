@@ -36,6 +36,7 @@ class Photo(Timestamps, Base):
     height: Mapped[int] = mapped_column(Integer)
     file_name: Mapped[str] = mapped_column(String(100))  # nome gerado (UUID), nunca o do cliente
     thumb_name: Mapped[str] = mapped_column(String(100))
+    position: Mapped[int] = mapped_column(Integer, default=0)  # ordem lógica estável da coleção (T088)
     version: Mapped[int] = mapped_column(Integer, default=1)
 
     labels: Mapped[list["Label"]] = relationship(cascade="all, delete-orphan", lazy="selectin")

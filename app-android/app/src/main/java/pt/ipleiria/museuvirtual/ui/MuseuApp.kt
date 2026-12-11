@@ -3,22 +3,22 @@ package pt.ipleiria.museuvirtual.ui
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,14 +29,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 
+/** Separadores principais da barra inferior (T016/T041). */
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    COLLECTION("colecao", "Coleção", Icons.AutoMirrored.Filled.List),
-    NEW_PHOTO("nova", "Nova fotografia", Icons.Filled.Add),
-    EXHIBITIONS("museu", "Museu 3D", Icons.Filled.Star),
+    HOME(AppRoutes.HOME, "Início", Icons.Filled.Home),
+    COLLECTION(AppRoutes.COLLECTION, "Coleção", Icons.AutoMirrored.Filled.List),
+    EXHIBITIONS(AppRoutes.EXHIBITIONS, "Exposições", Icons.Filled.Star),
+    MUSEUM(AppRoutes.MUSEUM, "Museu", Icons.Filled.PlayArrow),
+    CONTROL(AppRoutes.CONTROL, "Controlo", Icons.Filled.Build),
 }
-
-private const val CARD = "ficha/{id}"
-private fun card(id: String) = "ficha/$id"
 
 /** Troca de separador sem empilhar: cada separador guarda e repõe o seu estado (T041). */
 private fun NavHostController.goTab(tab: Tab) = navigate(tab.route) {
@@ -45,50 +45,104 @@ private fun NavHostController.goTab(tab: Tab) = navigate(tab.route) {
     restoreState = true
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MuseuApp() {
     val nav = rememberNavController()
-    val vm: PhotosViewModel = viewModel { PhotosViewModel(AppGraph.photos) }  // um para a app toda (estado da sessão)
+    val vm: PhotosViewModel = viewModel { PhotosViewModel(AppGraph.photos) } // um para a app toda (estado da sessão)
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
-    val snackbar = remember { SnackbarHostState() }
-    val message by vm.message.collectAsStateWithLifecycle()
-    LaunchedEffect(message) {
-        message?.let { snackbar.showSnackbar(it); vm.messageShown() }
-    }
+
     MaterialTheme {
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                if (route == AppRoutes.NEW_PHOTO) {
+                    TopAppBar(
+                        title = { Text("Nova fotografia") },
+                        navigationIcon = {
+                            IconButton(onClick = { nav.popBackStack() }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                            }
+                        },
+                    )
+                }
+            },
             bottomBar = {
-                if (Tab.entries.any { it.route == route }) NavigationBar {
-                    Tab.entries.forEach {
-                        NavigationBarItem(
-                            selected = it.route == route,
-                            onClick = { nav.goTab(it) },
-                            icon = { Icon(it.icon, contentDescription = null) },
-                            label = { Text(it.label) },
-                        )
+                if (route in AppRoutes.bottomTabs) {
+                    NavigationBar {
+                        Tab.entries.forEach {
+                            NavigationBarItem(
+                                selected = it.route == route,
+                                onClick = { nav.goTab(it) },
+                                icon = { Icon(it.icon, contentDescription = null) },
+                                label = { Text(it.label, maxLines = 1) },
+                            )
+                        }
                     }
                 }
             },
         ) { padding ->
-            NavHost(nav, startDestination = Tab.COLLECTION.route, Modifier.fillMaxSize().padding(padding)) {
-                composable(Tab.COLLECTION.route) {
-                    CollectionScreen(vm, onOpen = { nav.navigate(card(it)) }, onAdd = { nav.goTab(Tab.NEW_PHOTO) })
+            NavHost(
+                navController = nav,
+                startDestination = Tab.HOME.route,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                composable(AppRoutes.HOME) {
+                    HomeScreen(
+                        vm = vm,
+                        onOpenCollection = { nav.goTab(Tab.COLLECTION) },
+                        onAddPhoto = { nav.navigate(AppRoutes.NEW_PHOTO) { launchSingleTop = true } },
+                        onOpenExhibitions = { nav.goTab(Tab.EXHIBITIONS) },
+                        onOpenMuseum = { nav.goTab(Tab.MUSEUM) },
+                        onOpenControl = { nav.goTab(Tab.CONTROL) },
+                        onOpenSettings = { nav.navigate(AppRoutes.SETTINGS) { launchSingleTop = true } },
+                        onOpenCard = { nav.navigate(AppRoutes.card(it)) },
+                    )
                 }
-                composable(Tab.NEW_PHOTO.route) {
-                    // Depois de criar: ficha da 1.ª; recuar volta à coleção, não à escolha já feita.
+                composable(AppRoutes.COLLECTION) {
+                    CollectionScreen(
+                        vm = vm,
+                        onOpen = { nav.navigate(AppRoutes.card(it)) },
+                        onAdd = { nav.navigate(AppRoutes.NEW_PHOTO) { launchSingleTop = true } },
+                    )
+                }
+                composable(AppRoutes.NEW_PHOTO) {
+                    // Depois de criar: ficha da 1.ª; recuar volta ao destino anterior sem manter a escolha feita.
                     NewPhotoScreen(vm) { ids ->
-                        ids.firstOrNull()?.let { nav.navigate(card(it)) { popUpTo(Tab.COLLECTION.route) } }
+                        nav.navigate(AppRoutes.card(ids.first())) {
+                            popUpTo(AppRoutes.NEW_PHOTO) { inclusive = true }
+                        }
                     }
                 }
-                composable(Tab.EXHIBITIONS.route) { ExhibitionsScreen(vm) }
-                composable(CARD) { entry ->
+                composable(AppRoutes.EXHIBITIONS) {
+                    ManageExhibitionsScreen(
+                        vm = vm,
+                        onOpenMuseum = { exId ->
+                            if (exId != null) vm.selectMuseumExhibition(exId)
+                            nav.goTab(Tab.MUSEUM)
+                        },
+                        onOpenCollection = { nav.goTab(Tab.COLLECTION) },
+                    )
+                }
+                composable(AppRoutes.MUSEUM) {
+                    ExhibitionsScreen(vm = vm)
+                }
+                composable(AppRoutes.CONTROL) {
+                    ControlScreen(vm)
+                }
+                composable(AppRoutes.SETTINGS) {
+                    SettingsScreen(vm, onBack = { nav.popBackStack() })
+                }
+                composable(AppRoutes.EDIT_CARD) { entry ->
                     EditPhotoScreen(
-                        vm, entry.arguments?.getString("id").orEmpty(),
+                        vm = vm,
+                        id = entry.arguments?.getString("id").orEmpty(),
                         onBack = { nav.popBackStack() },
                         onDone = { next ->
-                            if (next != null) nav.navigate(card(next)) { popUpTo(CARD) { inclusive = true } }
-                            else nav.popBackStack(Tab.COLLECTION.route, inclusive = false)
+                            if (next != null) {
+                                nav.navigate(AppRoutes.card(next)) { popUpTo(AppRoutes.EDIT_CARD) { inclusive = true } }
+                            } else if (!nav.popBackStack(AppRoutes.COLLECTION, inclusive = false)) {
+                                nav.popBackStack()
+                            }
                         },
                     )
                 }

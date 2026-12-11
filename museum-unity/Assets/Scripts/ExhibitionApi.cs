@@ -7,7 +7,7 @@ using UnityEngine.Networking;
 
 /// <summary>
 /// Exposições vindas do backend (T059/T060, contrato v1 §5): a app passa só os ids e o apiBaseUrl
-/// (extras "exhibitions" e "apiBaseUrl"); o resto pede-se aqui. Cada exposição vira uma coleção do museu,
+/// (extras "exhibitionIds" e "apiBaseUrl"); o resto pede-se aqui. Cada exposição vira uma coleção do museu,
 /// com as fotografias pela ordem de "position" e o URL de cada original (descarregado sala a sala pelo MuseumBuilder).
 /// </summary>
 public static class ExhibitionApi
@@ -29,7 +29,9 @@ public static class ExhibitionApi
         using var intent = activity.Call<AndroidJavaObject>("getIntent");
         if (intent == null) return (null, new string[0]);
         string api = intent.Call<string>("getStringExtra", "apiBaseUrl");
-        string[] ids = intent.Call<bool>("hasExtra", "exhibitions") ? intent.Call<string[]>("getStringArrayExtra", "exhibitions") : null;
+        // "exhibitionIds" é o nome do contrato v1 (MuseumLaunchContext da app); "exhibitions" fica pelas versões antigas.
+        string key = intent.Call<bool>("hasExtra", "exhibitionIds") ? "exhibitionIds" : "exhibitions";
+        string[] ids = intent.Call<bool>("hasExtra", key) ? intent.Call<string[]>("getStringArrayExtra", key) : null;
         return (api, ids ?? new string[0]);
 #else
         return (null, new string[0]);

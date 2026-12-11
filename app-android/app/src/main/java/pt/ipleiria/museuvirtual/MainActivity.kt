@@ -10,6 +10,7 @@ import pt.ipleiria.museuvirtual.ui.MuseuApp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppGraph.init(applicationContext)
         enableEdgeToEdge()
         AppGraph.init(this)
         setContent { MuseuApp() }

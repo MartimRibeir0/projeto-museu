@@ -4,6 +4,8 @@ plugins {
 }
 
 val hasUnity = findProject(":unityLibrary") != null  // ver settings.gradle.kts
+val apiBaseUrl = ((project.findProperty("museu.apiBaseUrl") as String?) ?: "http://10.0.2.2:8000/api/v1/")
+    .let { if (it.endsWith("/")) it else "$it/" }
 
 android {
     namespace = "pt.ipleiria.museuvirtual"
@@ -18,10 +20,16 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("boolean", "HAS_UNITY", hasUnity.toString())
-        // Servidor por omissão: 127.0.0.1 com "adb reverse tcp:8000 tcp:8000" (emulador ou telemóvel por USB);
-        // por Wi-Fi muda-se na app (separador Museu 3D → Servidor).
-        buildConfigField("String", "DEFAULT_SERVER", "\"http://127.0.0.1:8000\"")
-        manifestPlaceholders["cleartext"] = "true"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+    }
+
+    buildTypes {
+        debug {
+            manifestPlaceholders["usesCleartextTraffic"] = true
+        }
+        release {
+            manifestPlaceholders["usesCleartextTraffic"] = false
+        }
     }
 
     compileOptions {
@@ -31,10 +39,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-    buildTypes {
-        // shortcut: HTTP sem TLS só para o backend na rede local; release exige HTTPS (T075).
-        release { manifestPlaceholders["cleartext"] = "false" }
     }
     packaging {
         jniLibs.useLegacyPackaging = hasUnity  // o Unity pede as .so extraídas (extractNativeLibs no seu manifesto)
@@ -51,9 +55,13 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.logging)
+    implementation(libs.coil.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
-    testImplementation(libs.org.json)  // org.json do Android é só um stub nos testes JVM
+    testImplementation(libs.okhttp.mockwebserver)
     if (hasUnity) implementation(project(":unityLibrary"))
 }
