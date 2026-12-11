@@ -19,6 +19,7 @@ public class BackToApp : MonoBehaviour
     static Rect BackRect => new Rect(16 * Dp, 16 * Dp, 110 * Dp, 44 * Dp);
     static Rect VrRect => new Rect(Screen.width - 126 * Dp, 16 * Dp, 110 * Dp, 44 * Dp);
     static Rect PairRect => new Rect(Screen.width - 196 * Dp, 68 * Dp, 180 * Dp, 44 * Dp);
+    static Rect LensRect => new Rect(Screen.width - 196 * Dp, 120 * Dp, 180 * Dp, 44 * Dp);
 
     /// <summary>Posição de ecrã (origem em baixo, como Input) sobre um botão ou sobre o painel de emparelhar.</summary>
     public static bool OverButton(Vector2 screenPos)
@@ -26,7 +27,7 @@ public class BackToApp : MonoBehaviour
         if (VrMode.Active) return false;
         var gui = new Vector2(screenPos.x, Screen.height - screenPos.y);
         var remote = RemotePad.Instance;
-        return BackRect.Contains(gui) || VrRect.Contains(gui) || PairRect.Contains(gui) ||
+        return BackRect.Contains(gui) || VrRect.Contains(gui) || PairRect.Contains(gui) || LensRect.Contains(gui) ||
                (remote != null && remote.PairingOpen && remote.PanelRect.Contains(gui));
     }
 
@@ -36,6 +37,7 @@ public class BackToApp : MonoBehaviour
         var style = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(16 * Dp) };
         if (GUI.Button(BackRect, "Voltar", style)) Back();
         if (VrMode.Instance != null && GUI.Button(VrRect, "Modo RV", style)) VrMode.Instance.Set(true);
+        if (VrMode.Instance != null && GUI.Button(LensRect, VrMode.ModeLabel, style)) VrMode.Instance.NextMode();
         var remote = RemotePad.Instance;
         if (remote != null && GUI.Button(PairRect, remote.Connected ? "Comando: ligado ✓" : "Comando telemóvel", style))
         {

@@ -22,6 +22,7 @@ public class MuseumInteraction : MonoBehaviour
         var vr = VrMode.Instance;
         if (Pad.ToggleVr) vr.Set(!VrMode.Active);
         if (Pad.Recenter && VrMode.Active) vr.Recenter();
+        if (Pad.LensMode && VrMode.Active) vr.NextMode();
 
         if (Pad.Back || Input.GetKeyDown(KeyCode.Escape))
         {
