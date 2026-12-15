@@ -6,6 +6,9 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
 
 ## Registo de progresso
 
+### 2026-12-14
+- **Em curso:** T119, T120, T121 (RA). Em WebXR no Chrome, como `exemplo/app.js`, porque no Unity e no SceneView (nativo) os quadros piscavam e saltavam, em dois telemóveis diferentes. A app serve `assets/ar` (página + three.js, sem Internet) e as fotografias das exposições/coleções escolhidas em `http://localhost:47123/<token>/` (`ui/ArWeb.kt`) e abre o Chrome. Mira azul do hit-test; toque para pendurar com âncora; toque num quadro para o mover, mudar o tamanho, remover ou trocar a fotografia. **Falta testar no telemóvel.**
+
 ### 2026-12-02
 - **Feito:** T016 (mapa de navegação completo em `docs/android-navigation-map.md` e em `MuseuApp.kt` + `NavigationMapScreens.kt` com os 8 ecrãs: Início, Coleção, Nova Fotografia, Editar Ficha, Exposições, Museu, Controlo e Definições, todos navegáveis com dados fictícios e estados `Loading`/`Error`/`Empty`/`Content`; `testDebugUnitTest` e `assembleDebug` a passar).
 

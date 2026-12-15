@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Museu Virtual · RA</title>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #111; color: #fff; }
+  body.in-ar { background: transparent; }
+  #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  #overlay > * { pointer-events: auto; }
+  #top { padding: 12px; }
+  #status { background: rgba(0,0,0,.55); border-radius: 12px; padding: 12px; text-align: center; line-height: 1.35; }
+  #start { margin: auto; padding: 24px; text-align: center; max-width: 420px; }
+  #start h1 { font-size: 26px; margin: 0 0 8px; }
+  #start p { color: #ccc; }
+  body.in-ar #start { display: none; }
+  #panel { background: rgba(0,0,0,.6); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+  body:not(.in-ar) #panel, body:not(.in-ar) #exit { display: none; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  #fine button { padding: 10px 4px; font-size: 18px; }
+  #fine button:last-child { flex: 2; font-size: 15px; }
+  button { font: inherit; font-size: 16px; border: 0; border-radius: 22px; padding: 12px 14px; background: #e8def8; color: #1d192b; }
+  button.main { background: #6750a4; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .45; }
+  #enter { font-size: 18px; padding: 16px 28px; }
+  #col { text-align: center; }
+  #col span { flex: 3; }
+  #col button { flex: 0 0 48px; background: transparent; color: #fff; font-size: 22px; padding: 6px; }
+  #thumbs { display: flex; gap: 8px; overflow-x: auto; }
+  #thumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; flex: none; border: 3px solid transparent; }
+  #thumbs img.on { border-color: #2299ff; }
+  #exit { position: absolute; top: 12px; right: 12px; }
+</style>
+</head>
+<body>
+<main id="overlay">
+  <div id="top"><p id="status">A carregar as fotografias…</p></div>
+  <section id="start">
+    <h1>Pendurar numa parede real</h1>
+    <p>Aponta para a parede, espera pela mira azul e toca no ecrã. Toca num quadro para o mover, mudar o tamanho ou remover.</p>
+    <button id="enter" class="main" disabled>Entrar em RA</button>
+  </section>
+  <button id="exit">Sair</button>
+  <div id="panel">
+    <div class="row" id="actions"></div>
+    <div class="row" id="fine"></div>
+    <div class="row" id="col"><button id="prev">‹</button><span id="coltitle"></span><button id="next">›</button></div>
+    <div id="thumbs"></div>
+  </div>
+</main>
+<script type="module" src="./ar.js"></script>
+</body>
+</html>

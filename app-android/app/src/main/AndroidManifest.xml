@@ -6,6 +6,8 @@
     <!-- Android 17+: sem esta permissão (pedida em tempo de execução) o sistema corta o tráfego da app na rede local
          e o telemóvel-comando não chega ao museu (RemotePad no Unity). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- RA no Chrome: ArWebService mantém a app viva enquanto o Chrome descarrega as fotografias. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <application
         android:allowBackup="false"
@@ -23,6 +25,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".ui.ArWebService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <!-- Museu 3D (unityLibrary): processo próprio, porque ao fechar o Unity mata o processo onde corre;
              sem ícone próprio no launcher. Sem o módulo (BuildConfig.HAS_UNITY = false) a entrada fica inerte. -->

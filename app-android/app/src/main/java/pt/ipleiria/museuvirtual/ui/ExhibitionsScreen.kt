@@ -303,6 +303,17 @@ fun ExhibitionsScreen(vm: PhotosViewModel? = null) {
                     enabled = canOpen,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Entrar no Museu em RV (Cardboard)") }
+                // RA no Chrome (WebXR, não precisa do Unity): as fotografias das exposições/coleções escolhidas.
+                val arCollections = exhibitions.filter { it.id in selectedExhibitionIds }.map { ex ->
+                    ArCollection(ex.name, ex.photoIds.mapNotNull { photoById[it]?.uri })
+                } + assetCollections.filter { it.id in selectedAssetIds }.map { c ->
+                    ArCollection(c.title, c.photos.map { "file:///android_asset/$it" })
+                }
+                OutlinedButton(
+                    onClick = { ArWeb.open(context, arCollections.filter { it.photos.isNotEmpty() }) },
+                    enabled = arCollections.any { it.photos.isNotEmpty() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Pendurar numa parede real (RA)") }
             }
         }
 
@@ -312,6 +323,7 @@ fun ExhibitionsScreen(vm: PhotosViewModel? = null) {
                 Text("Como andar no museu", style = MaterialTheme.typography.titleMedium)
                 HelpLine("Ecrã", "dedo à esquerda anda, dedo à direita olha (os dois ao mesmo tempo). Toque curto num quadro abre-o.")
                 HelpLine("RV", "olha à volta com a cabeça; toca no ecrã (ou A) para abrir o quadro para onde olhas.")
+                HelpLine("RA", "abre no Chrome. Aponta para a parede até aparecer a mira azul e toca no ecrã. Toca num quadro para o mover, mudar o tamanho ou remover.")
                 HelpLine("Comando Xbox", "stick esquerdo anda, direito vira, A abre o quadro, B volta.")
             }
         }
