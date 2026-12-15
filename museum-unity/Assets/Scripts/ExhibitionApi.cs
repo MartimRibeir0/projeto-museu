@@ -12,7 +12,7 @@ using UnityEngine.Networking;
 /// </summary>
 public static class ExhibitionApi
 {
-    const int TimeoutSeconds = 10;
+    const int TimeoutSeconds = 4;  // servidor inacessível não pode deixar o museu vazio muito tempo: só se monta depois
 
     [Serializable] class ExhibitionPhoto { public string photoId; public int position; }
     [Serializable] class Exhibition { public string id, name, description; public ExhibitionPhoto[] photos; }
@@ -32,7 +32,8 @@ public static class ExhibitionApi
         // "exhibitionIds" é o nome do contrato v1 (MuseumLaunchContext da app); "exhibitions" fica pelas versões antigas.
         string key = intent.Call<bool>("hasExtra", "exhibitionIds") ? "exhibitionIds" : "exhibitions";
         string[] ids = intent.Call<bool>("hasExtra", key) ? intent.Call<string[]>("getStringArrayExtra", key) : null;
-        return (api, ids ?? new string[0]);
+        // A app também lá põe os ids das coleções do APK (ex.: "fotos_atoa"); essas não existem no servidor.
+        return (api, (ids ?? new string[0]).Where(id => Guid.TryParse(id, out _)).ToArray());
 #else
         return (null, new string[0]);
 #endif
