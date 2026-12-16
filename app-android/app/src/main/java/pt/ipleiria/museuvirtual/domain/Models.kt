@@ -101,6 +101,19 @@ data class AiPrediction(
     val modelVersion: String?,
 )
 
+/** Coordenadas GPS extraídas dos metadados EXIF originais (usadas apenas em memória para geocoding reverso). */
+data class GpsCoordinates(
+    val latitude: Double,
+    val longitude: Double,
+) {
+    fun isValid(): Boolean =
+        latitude.isFinite() &&
+            longitude.isFinite() &&
+            latitude in -90.0..90.0 &&
+            longitude in -180.0..180.0 &&
+            !(latitude == 0.0 && longitude == 0.0)
+}
+
 data class Photo(
     val id: String,
     val uri: String,  // ficheiro (API) ou content:// (escolhida no telemóvel, ainda sem upload)
@@ -113,6 +126,7 @@ data class Photo(
     val exhibitionIds: List<String>,
     val thumbnailUri: String = uri,  // miniatura da API (ou o próprio uri para fotografias locais)
     val position: Int = 0,          // posição/ordem lógica estável da coleção (T088)
+    val location: String = "",      // nome final da localização (ex.: "Leiria, Portugal"), opcional
 ) {
     val confirmedLabels: List<Label> get() = labels.filter { it.confirmed }
     val hasPendingAiLabels: Boolean get() = labels.any { it.isPendingAi }
@@ -208,6 +222,7 @@ object CardRules {
     const val TITLE_MAX = 200
     const val DESCRIPTION_MAX = 1_000
     const val MEMORY_MAX = 2_000
+    const val LOCATION_MAX = 200
     const val LABEL_MAX = 50
     const val LABELS_MAX = 10
     const val EXHIBITION_MAX = 100
@@ -218,6 +233,7 @@ object CardRules {
         analysisInProgress: Boolean = false,
         description: String = "",
         memory: String = "",
+        location: String = "",
     ): Map<String, String> = buildMap {
         val trimmedTitle = title.trim()
         when {
@@ -231,6 +247,10 @@ object CardRules {
         val trimmedMemory = memory.trim()
         if (trimmedMemory.length > MEMORY_MAX) {
             put("memory", "A memória não pode exceder $MEMORY_MAX caracteres.")
+        }
+        val trimmedLocation = location.trim()
+        if (trimmedLocation.length > LOCATION_MAX) {
+            put("location", "A localização não pode exceder $LOCATION_MAX caracteres.")
         }
         val normalizedNames = labels.map { it.name.trim().lowercase(Locale.ROOT) }
         val pendingCount = labels.count { it.isPendingAi }

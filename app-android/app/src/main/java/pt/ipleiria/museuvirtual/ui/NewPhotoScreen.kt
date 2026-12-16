@@ -64,7 +64,9 @@ import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pt.ipleiria.museuvirtual.data.ExifGpsExtractor
 import pt.ipleiria.museuvirtual.data.PickedPhoto
+import pt.ipleiria.museuvirtual.domain.GpsCoordinates
 import pt.ipleiria.museuvirtual.domain.PhotoRules
 
 /**
@@ -191,8 +193,15 @@ private fun UnavailableImageBox(label: String) {
     }
 }
 
-/** Uma fotografia escolhida: aceite (com tamanho) ou rejeitada (com o motivo). */
-private class Picked(val uri: Uri, val thumb: ImageBitmap?, val width: Int, val height: Int, val problem: String?)
+/** Uma fotografia escolhida: aceite (com tamanho e eventuais coordenadas GPS EXIF) ou rejeitada (com o motivo). */
+private class Picked(
+    val uri: Uri,
+    val thumb: ImageBitmap?,
+    val width: Int,
+    val height: Int,
+    val problem: String?,
+    val gpsCoordinates: GpsCoordinates? = null,
+)
 
 private fun inspect(context: Context, uri: Uri): Picked {
     val cr = context.contentResolver
@@ -200,10 +209,12 @@ private fun inspect(context: Context, uri: Uri): Picked {
         if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else -1L
     } ?: -1L
     PhotoRules.reject(cr.getType(uri), size)?.let { return Picked(uri, null, 0, 0, it) }
+    // Extrai coordenadas GPS dos metadados EXIF originais antes de qualquer descodificação/compressão.
+    val gps = ExifGpsExtractor.extractFromUri(context, uri)
     val img = decodeUri(context, uri, THUMB_MAX_PX) ?: return Picked(uri, null, 0, 0, "não foi possível abrir")
     // O Photo Picker só dá leitura temporária: pedir permissão persistente para a miniatura continuar até ao upload.
     try { cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) {}
-    return Picked(uri, img.first, img.second, img.third, null)
+    return Picked(uri, img.first, img.second, img.third, null, gps)
 }
 
 /** Nova fotografia (T043/T065): escolher várias de uma vez, validar formato/tamanho, pré-visualizar e enviar por multipart com progresso e cancelamento. */
@@ -328,7 +339,7 @@ fun NewPhotoScreen(vm: PhotosViewModel, onCreated: (List<String>) -> Unit) {
                 } else {
                     Button(
                         onClick = {
-                            vm.add(ok.map { PickedPhoto(it.uri.toString(), it.width, it.height) }) { ids ->
+                            vm.add(ok.map { PickedPhoto(it.uri.toString(), it.width, it.height, it.gpsCoordinates) }) { ids ->
                                 picked = emptyList()
                                 onCreated(ids)
                             }

@@ -19,6 +19,7 @@ import pt.ipleiria.museuvirtual.domain.AiPrediction
 import pt.ipleiria.museuvirtual.domain.CardRules
 import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
+import pt.ipleiria.museuvirtual.domain.GpsCoordinates
 import pt.ipleiria.museuvirtual.domain.Label
 import pt.ipleiria.museuvirtual.domain.NetworkErrors
 import pt.ipleiria.museuvirtual.domain.Photo
@@ -61,7 +62,15 @@ interface PhotoRepository {
     /** Reorganiza a posição lógica dos slots (`position = 0..N-1`) das fotografias numa exposição (`PUT /exhibitions/{id}/photos/{photoId}`, T088). */
     suspend fun reorderExhibitionPhotos(exhibitionId: String, orderedPhotoIds: List<String>)
 
-    suspend fun saveCard(id: String, title: String, description: String, memory: String, labels: List<Label>, exhibitionIds: List<String>)
+    suspend fun saveCard(
+        id: String,
+        title: String,
+        description: String,
+        memory: String,
+        labels: List<Label>,
+        exhibitionIds: List<String>,
+        location: String = "",
+    )
 
     suspend fun delete(id: String)
 
@@ -80,7 +89,12 @@ interface PhotoRepository {
     suspend fun clearLocalData() {}
 }
 
-data class PickedPhoto(val uri: String, val width: Int, val height: Int)
+data class PickedPhoto(
+    val uri: String,
+    val width: Int,
+    val height: Int,
+    val gpsCoordinates: GpsCoordinates? = null,
+)
 
 private val AlwaysOnlineFlow: StateFlow<Boolean> = MutableStateFlow(false)
 
@@ -192,9 +206,9 @@ class FakePhotoRepository : PhotoRepository {
     }
 
     override suspend fun saveCard(
-        id: String, title: String, description: String, memory: String, labels: List<Label>, exhibitionIds: List<String>,
+        id: String, title: String, description: String, memory: String, labels: List<Label>, exhibitionIds: List<String>, location: String,
     ) {
-        val validationErrors = CardRules.validate(title, labels, description = description, memory = memory)
+        val validationErrors = CardRules.validate(title, labels, description = description, memory = memory, location = location)
         require(validationErrors.isEmpty()) { validationErrors.values.first() }
         val confirmedLabels = labels.filter { it.confirmed }.map { it.copy(name = it.name.trim()) }
         val cleanExhibitionIds = exhibitionIds.distinct()
@@ -205,6 +219,7 @@ class FakePhotoRepository : PhotoRepository {
                         title = title.trim(),
                         description = description.trim(),
                         memory = memory.trim(),
+                        location = location.trim(),
                         labels = confirmedLabels,
                         exhibitionIds = cleanExhibitionIds,
                     )
@@ -784,14 +799,15 @@ class CachedPhotoRepository(
     }
 
     override suspend fun saveCard(
-        id: String, title: String, description: String, memory: String, labels: List<Label>, exhibitionIds: List<String>,
+        id: String, title: String, description: String, memory: String, labels: List<Label>, exhibitionIds: List<String>, location: String,
     ) {
-        val validationErrors = CardRules.validate(title, labels, description = description, memory = memory)
+        val validationErrors = CardRules.validate(title, labels, description = description, memory = memory, location = location)
         require(validationErrors.isEmpty()) { validationErrors.values.first() }
 
         val cleanTitle = title.trim()
         val cleanDescription = description.trim()
         val cleanMemory = memory.trim()
+        val cleanLocation = location.trim()
         val confirmedLabels = labels.filter { it.confirmed }.map { it.copy(name = it.name.trim()) }
         val requestedExhibitionIds = exhibitionIds.distinct()
 
@@ -808,6 +824,7 @@ class CachedPhotoRepository(
                                 title = cleanTitle,
                                 description = cleanDescription,
                                 memory = cleanMemory,
+                                location = cleanLocation,
                                 labels = confirmedLabels,
                                 exhibitionIds = requestedExhibitionIds,
                             )
@@ -852,13 +869,14 @@ class CachedPhotoRepository(
                 }
                 val distinctTargetIds = resolvedTargetIds.distinct()
 
-                // 2) PATCH /photos/{id} com título, descrição, memória e etiquetas confirmadas.
+                // 2) PATCH /photos/{id} com título, descrição, memória, localização e etiquetas confirmadas.
                 val patchedDto = remote.updatePhoto(
                     id = id,
                     body = PhotoUpdateDto(
                         title = cleanTitle,
                         description = cleanDescription,
                         memory = cleanMemory,
+                        location = cleanLocation,
                         labels = confirmedLabels.map { it.toDto() },
                     ),
                 )

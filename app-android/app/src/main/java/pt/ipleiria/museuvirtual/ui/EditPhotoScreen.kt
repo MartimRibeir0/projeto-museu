@@ -1,5 +1,6 @@
 package pt.ipleiria.museuvirtual.ui
 
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -74,6 +76,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import pt.ipleiria.museuvirtual.data.AndroidReverseGeocoder
+import pt.ipleiria.museuvirtual.data.ExifGpsExtractor
+import pt.ipleiria.museuvirtual.data.LOCATION_NOT_IDENTIFIED_PLACEHOLDER
 import pt.ipleiria.museuvirtual.data.mergeLabelsPreservingConfirmed
 import pt.ipleiria.museuvirtual.domain.CardRules
 import pt.ipleiria.museuvirtual.domain.Label
@@ -103,6 +110,7 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
     val deleteState by vm.deleteState.collectAsStateWithLifecycle()
     val isDeleting = (deleteState as? DeletePhotoUiState.Deleting)?.photoId == id
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
 
     val photo = photos.firstOrNull { it.id == id }
     if (photo == null) { // apagada entretanto ou id errado
@@ -116,6 +124,10 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
     var titleTouched by rememberSaveable(id) { mutableStateOf(false) }
     var description by rememberSaveable(id) { mutableStateOf(photo.description) }
     var memory by rememberSaveable(id) { mutableStateOf(photo.memory) }
+    var location by rememberSaveable(id) { mutableStateOf(photo.location) }
+    var locationManuallyEdited by rememberSaveable(id) { mutableStateOf(false) }
+    var locationLookupAttempted by rememberSaveable(id) { mutableStateOf(false) }
+    var resolvingLocation by remember(id) { mutableStateOf(false) }
     var newLabel by rememberSaveable(id) { mutableStateOf("") }
     var newExhibition by rememberSaveable(id) { mutableStateOf("") }
     val labels = remember(id) { mutableStateListOf(*photo.labels.toTypedArray()) }
@@ -132,6 +144,29 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
         (analysisState as? AnalysisUiState.Error)?.isOffline == true ||
         (saveState as? SaveCardUiState.Error)?.isOffline == true ||
         (deleteErrorForThis != null && NetworkErrors.isOffline( java.io.IOException(deleteErrorForThis.message) ))
+
+    // Preenchimento automático assíncrono da localização a partir de EXIF GPS + Android Geocoder, sem sobrescrever edição manual.
+    LaunchedEffect(id) {
+        if (location.isNotBlank() || locationManuallyEdited || locationLookupAttempted) return@LaunchedEffect
+        locationLookupAttempted = true
+        val preExtractedGps = vm.pendingGpsFor(id)
+        if (preExtractedGps == null && !photo.isLocalDraft) return@LaunchedEffect
+
+        resolvingLocation = true
+        val resolved = try {
+            val coords = preExtractedGps ?: withContext(Dispatchers.IO) {
+                runCatching { ExifGpsExtractor.extractFromUri(context, Uri.parse(photo.uri)) }.getOrNull()
+            }
+            coords?.let { AndroidReverseGeocoder(context).reverseGeocode(it) }
+        } catch (_: Exception) {
+            null
+        } finally {
+            resolvingLocation = false
+        }
+        if (!locationManuallyEdited && location.isBlank() && !resolved.isNullOrBlank()) {
+            location = resolved
+        }
+    }
 
     // Para fichas novas já no servidor, online e ainda sem etiquetas da IA, arranca a análise automaticamente uma vez.
     var autoTriggered by rememberSaveable(id) { mutableStateOf(false) }
@@ -211,12 +246,14 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
         analysisInProgress = analysisInProgress,
         description = description,
         memory = memory,
+        location = location,
     )
     val titleFieldError = errors["title"] ?: liveValidationErrors["title"]?.takeIf {
         titleTouched || title.trim().length > CardRules.TITLE_MAX
     }
     val descriptionFieldError = errors["description"] ?: liveValidationErrors["description"]
     val memoryFieldError = errors["memory"] ?: liveValidationErrors["memory"]
+    val locationFieldError = errors["location"] ?: liveValidationErrors["location"]
     val labelsSectionError = errors["labels"] ?: liveValidationErrors["labels"]?.takeIf {
         labels.size > CardRules.LABELS_MAX
     }
@@ -386,6 +423,47 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
                 ),
                 supportingText = {
                     Text(memoryFieldError ?: "Opcional · ${memory.trim().length}/${CardRules.MEMORY_MAX}")
+                },
+            )
+
+            OutlinedTextField(
+                value = location,
+                onValueChange = {
+                    location = it
+                    locationManuallyEdited = true
+                    errors = errors - "location"
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Localização") },
+                placeholder = { Text(LOCATION_NOT_IDENTIFIED_PLACEHOLDER) },
+                singleLine = true,
+                isError = locationFieldError != null,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next,
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                ),
+                trailingIcon = {
+                    when {
+                        resolvingLocation -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        location.isNotEmpty() -> IconButton(
+                            onClick = {
+                                location = ""
+                                locationManuallyEdited = true
+                                errors = errors - "location"
+                            },
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = "Limpar localização")
+                        }
+                    }
+                },
+                supportingText = {
+                    Text(locationFieldError ?: "Opcional · ${location.trim().length}/${CardRules.LOCATION_MAX}")
                 },
             )
 
@@ -625,10 +703,11 @@ fun EditPhotoScreen(vm: PhotosViewModel, id: String, onBack: () -> Unit, onDone:
                             analysisInProgress = analysisInProgress,
                             description = description,
                             memory = memory,
+                            location = location,
                         )
                         errors = currentErrors
                         if (currentErrors.isEmpty()) {
-                            vm.save(id, title, description, memory, labels.toList(), chosenEx.toList(), onDone)
+                            vm.save(id, title, description, memory, labels.toList(), chosenEx.toList(), onDone, location = location)
                         }
                     },
                     enabled = liveValidationErrors.isEmpty() && !isSaving,

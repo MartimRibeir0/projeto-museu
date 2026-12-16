@@ -96,6 +96,7 @@ class LocalCollectionCache(
         val title: String? = null,
         val description: String? = null,
         val memory: String? = null,
+        val location: String? = null,
         val labels: List<LabelRecord>? = null,
         val exhibitionIds: List<String>? = null,
         val position: Int? = null,
@@ -115,6 +116,7 @@ class LocalCollectionCache(
                 exhibitionIds = exhibitionIds.orEmpty(),
                 thumbnailUri = thumbnailUri?.takeIf { it.isNotBlank() } ?: photoUri,
                 position = position ?: 0,
+                location = location.orEmpty(),
             )
         }
 
@@ -128,6 +130,7 @@ class LocalCollectionCache(
                 title = photo.title,
                 description = photo.description,
                 memory = photo.memory,
+                location = photo.location,
                 labels = photo.labels.map { LabelRecord.fromDomain(it) },
                 exhibitionIds = photo.exhibitionIds,
                 position = photo.position,

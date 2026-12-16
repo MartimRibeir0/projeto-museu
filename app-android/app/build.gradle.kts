@@ -43,10 +43,14 @@ android {
     packaging {
         jniLibs.useLegacyPackaging = hasUnity  // o Unity pede as .so extraídas (extractNativeLibs no seu manifesto)
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

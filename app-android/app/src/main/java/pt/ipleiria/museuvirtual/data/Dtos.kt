@@ -46,6 +46,7 @@ data class PhotoUpdateDto(
     val title: String? = null,
     val description: String? = null,
     val memory: String? = null,
+    val location: String? = null,
     val position: Int? = null,
     val labels: List<LabelDto>? = null,
 )
@@ -155,6 +156,7 @@ fun PhotoDto.toDomain(baseUrl: String = BuildConfig.API_BASE_URL): Photo {
         exhibitionIds = exhibitionIds,
         thumbnailUri = resolvedThumb,
         position = position,
+        location = location.orEmpty(),
     )
 }
 

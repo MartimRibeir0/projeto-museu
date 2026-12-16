@@ -29,6 +29,7 @@ import pt.ipleiria.museuvirtual.data.UploadProgress
 import pt.ipleiria.museuvirtual.domain.AiPrediction
 import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
+import pt.ipleiria.museuvirtual.domain.GpsCoordinates
 import pt.ipleiria.museuvirtual.domain.Label
 import pt.ipleiria.museuvirtual.domain.NetworkErrors
 import pt.ipleiria.museuvirtual.domain.Photo
@@ -173,6 +174,11 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
     private val _deleteState = MutableStateFlow<DeletePhotoUiState>(DeletePhotoUiState.Idle)
     val deleteState: StateFlow<DeletePhotoUiState> = _deleteState.asStateFlow()
 
+    /** Coordenadas GPS extraídas antes do upload/compressão, mantidas apenas em memória até à ficha ser guardada. */
+    private val pendingGpsByPhotoId = mutableMapOf<String, GpsCoordinates>()
+
+    fun pendingGpsFor(photoId: String): GpsCoordinates? = pendingGpsByPhotoId[photoId]
+
     /** ID da exposição escolhida para abrir ao entrar no Museu 3D (T070). */
     private val _selectedMuseumExhibitionId = MutableStateFlow<String?>(null)
     val selectedMuseumExhibitionId: StateFlow<String?> = _selectedMuseumExhibitionId.asStateFlow()
@@ -196,6 +202,11 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
             try {
                 val ids = repo.add(picked) { progress ->
                     _uploadState.value = UploadUiState.Uploading(progress)
+                }
+                ids.forEachIndexed { idx, photoId ->
+                    picked.getOrNull(idx)?.gpsCoordinates?.let { coords ->
+                        pendingGpsByPhotoId[photoId] = coords
+                    }
                 }
                 _uploadState.value = UploadUiState.Idle
                 if (ids.isNotEmpty()) then(ids)
@@ -366,12 +377,14 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
         labels: List<Label>,
         exhibitionIds: List<String>,
         then: (String?) -> Unit,
+        location: String = "",
     ) {
         if (_saveStates.value[id] is SaveCardUiState.Saving) return
         _saveStates.value = _saveStates.value + (id to SaveCardUiState.Saving)
         viewModelScope.launch {
             try {
-                repo.saveCard(id, title, description, memory, labels, exhibitionIds)
+                repo.saveCard(id, title, description, memory, labels, exhibitionIds, location)
+                pendingGpsByPhotoId.remove(id)
                 _saveStates.value = _saveStates.value + (id to SaveCardUiState.Saved(id))
                 val nextId = repo.photos.value.firstOrNull { !it.hasCard && it.id != id }?.id
                 then(nextId)
@@ -400,6 +413,7 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
             cancelAnalysis(id)
             try {
                 repo.delete(id)
+                pendingGpsByPhotoId.remove(id)
                 _deleteState.value = DeletePhotoUiState.Idle
                 _saveStates.value = _saveStates.value - id
                 then()
@@ -428,6 +442,7 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
         _analysisStates.value = emptyMap()
         _saveStates.value = emptyMap()
         _deleteState.value = DeletePhotoUiState.Idle
+        pendingGpsByPhotoId.clear()
         _selectedMuseumExhibitionId.value = null
         repo.clearLocalData()
         then()
