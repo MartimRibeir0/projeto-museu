@@ -30,6 +30,7 @@ import pt.ipleiria.museuvirtual.domain.AiPrediction
 import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
 import pt.ipleiria.museuvirtual.domain.Label
+import pt.ipleiria.museuvirtual.domain.NetworkErrors
 import pt.ipleiria.museuvirtual.domain.Photo
 import java.io.File
 
@@ -48,20 +49,20 @@ sealed interface UploadUiState {
     data class Error(val message: String) : UploadUiState
 }
 
-/** Estado do ciclo de análise da IA por fotografia (`pending` / `running` -> `done` / `failed`, T066). */
+/** Estado do ciclo de análise da IA por fotografia (`pending` / `running` -> `done` / `failed`, T066/T090). */
 sealed interface AnalysisUiState {
     data object Idle : AnalysisUiState
     data class InProgress(val taskId: String?, val status: String) : AnalysisUiState
     data class Done(val prediction: AiPrediction) : AnalysisUiState
-    data class Error(val message: String) : AnalysisUiState
+    data class Error(val message: String, val isOffline: Boolean = false) : AnalysisUiState
 }
 
-/** Estado da gravação remota/local da ficha no ecrã Editar Ficha (T068). */
+/** Estado da gravação remota/local da ficha no ecrã Editar Ficha (T068/T090). */
 sealed interface SaveCardUiState {
     data object Idle : SaveCardUiState
     data object Saving : SaveCardUiState
     data class Saved(val photoId: String) : SaveCardUiState
-    data class Error(val message: String) : SaveCardUiState
+    data class Error(val message: String, val isOffline: Boolean = false) : SaveCardUiState
 }
 
 /** Estado da eliminação remota/local de fotografia (T069). */
@@ -156,6 +157,7 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
     val photos = repo.photos
     val exhibitions = repo.exhibitions
     val devices = repo.devices
+    val isOffline: StateFlow<Boolean> = repo.isOffline
 
     private val _uploadState = MutableStateFlow<UploadUiState>(UploadUiState.Idle)
     val uploadState: StateFlow<UploadUiState> = _uploadState.asStateFlow()
@@ -236,7 +238,10 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
                 _analysisStates.value = _analysisStates.value - photoId
             } catch (e: Exception) {
                 _analysisStates.value = _analysisStates.value + (
-                    photoId to AnalysisUiState.Error(e.message ?: "Não foi possível obter sugestões da IA.")
+                    photoId to AnalysisUiState.Error(
+                        message = e.message ?: "Não foi possível obter sugestões da IA.",
+                        isOffline = NetworkErrors.isOffline(e),
+                    )
                 )
             } finally {
                 analysisJobs.remove(photoId)
@@ -375,7 +380,10 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
                 throw ce
             } catch (e: Exception) {
                 _saveStates.value = _saveStates.value + (
-                    id to SaveCardUiState.Error(e.message ?: "Não foi possível guardar a ficha no servidor.")
+                    id to SaveCardUiState.Error(
+                        message = e.message ?: "Não foi possível guardar a ficha no servidor.",
+                        isOffline = NetworkErrors.isOffline(e),
+                    )
                 )
             }
         }

@@ -10,6 +10,10 @@ import pt.ipleiria.museuvirtual.data.FakePhotoRepository
 import pt.ipleiria.museuvirtual.data.LabelDto
 import pt.ipleiria.museuvirtual.data.PickedPhoto
 import pt.ipleiria.museuvirtual.data.toDomain
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 class RulesTest {
     @Test
@@ -132,5 +136,78 @@ class RulesTest {
         val saved = repo.photos.value.single { it.id == id }
         assertTrue(saved.hasCard)
         assertEquals(listOf("floresta"), saved.confirmedLabels.map { it.name })
+    }
+
+    @Test
+    fun validaLimitesDeDescricaoMemoriaERascunhosDeCategoriaEExposicao() = runBlocking {
+        // Limites de descrição e memória
+        assertEquals(
+            setOf("description"),
+            CardRules.validate("Praia", emptyList(), description = "d".repeat(CardRules.DESCRIPTION_MAX + 1)).keys,
+        )
+        assertEquals(
+            setOf("memory"),
+            CardRules.validate("Praia", emptyList(), memory = "m".repeat(CardRules.MEMORY_MAX + 1)).keys,
+        )
+        assertTrue(
+            CardRules.validate(
+                title = "Praia",
+                labels = emptyList(),
+                description = "d".repeat(CardRules.DESCRIPTION_MAX),
+                memory = "m".repeat(CardRules.MEMORY_MAX),
+            ).isEmpty(),
+        )
+
+        // Validação em tempo real de nova categoria humana
+        val current = listOf(
+            Label("Mar", fromAi = false, confirmed = true),
+            Label("Areia", fromAi = true, score = 0.7f, confirmed = false),
+        )
+        assertNull(CardRules.validateDraftLabel(current, ""))
+        assertTrue(CardRules.validateDraftLabel(current, "   ") != null)
+        assertTrue(CardRules.validateDraftLabel(current, "x".repeat(CardRules.LABEL_MAX + 1)) != null)
+        assertTrue(CardRules.validateDraftLabel(current, "mar") != null) // duplicada humana já confirmada
+        assertNull(CardRules.validateDraftLabel(current, "areia")) // permitido: promove candidata IA a humana
+
+        val fullTen = List(CardRules.LABELS_MAX - 1) { Label("cat$it") } + Label("pendente", fromAi = true, confirmed = false)
+        assertTrue(CardRules.validateDraftLabel(fullTen, "extra") != null)
+        assertNull(CardRules.validateDraftLabel(fullTen, "pendente")) // promover candidata existente não excede o limite
+
+        // Validação em tempo real de nova exposição
+        assertNull(CardRules.validateDraftExhibition(""))
+        assertNull(CardRules.validateDraftExhibition("Verão 2026"))
+        assertTrue(CardRules.validateDraftExhibition("   ") != null)
+        assertTrue(CardRules.validateDraftExhibition("e".repeat(CardRules.EXHIBITION_MAX + 1)) != null)
+
+        // Metadados auxiliares na Photo (rascunho local e dimensões)
+        val localPhoto = Photo("p-loc", "content://media/1", 1920, 1080, "", "", "", emptyList(), emptyList())
+        assertTrue(localPhoto.isLocalDraft)
+        assertEquals("1920 × 1080 px", localPhoto.dimensionsLabel)
+        val unknownDims = localPhoto.copy(uri = "http://10.0.2.2/file", width = 0, height = 0)
+        assertFalse(unknownDims.isLocalDraft)
+        assertNull(unknownDims.dimensionsLabel)
+    }
+
+    @Test
+    fun errosDeRedeConvertemMensagensTecnicasEmPortuguesCompreensivel() {
+        val connectErr = ConnectException("Failed to connect to /10.0.2.2:8000")
+        assertTrue(NetworkErrors.isOffline(connectErr))
+        val msgConnect = NetworkErrors.toUserMessage(connectErr, "Tenta novamente.")
+        assertTrue(msgConnect.startsWith("Sem ligação ao servidor."))
+        assertFalse("Failed to connect" in msgConnect)
+
+        val dnsErr = UnknownHostException("Unable to resolve host \"api.museu.local\"")
+        assertTrue(NetworkErrors.isOffline(dnsErr))
+        assertTrue(NetworkErrors.toUserMessage(dnsErr, "Verifica o Wi-Fi.").startsWith("Sem ligação ao servidor."))
+
+        val timeoutErr = SocketTimeoutException("timeout")
+        assertTrue(NetworkErrors.isOffline(timeoutErr))
+        assertTrue(NetworkErrors.isTimeout(timeoutErr))
+        assertTrue(NetworkErrors.toUserMessage(timeoutErr, "Tenta mais tarde.").startsWith("O servidor demorou demasiado"))
+
+        // Mensagens de domínio já em português são preservadas
+        val domainErr = IOException("Imagem ilegível para inferência")
+        assertFalse(NetworkErrors.isOffline(domainErr))
+        assertEquals("Imagem ilegível para inferência", NetworkErrors.toUserMessage(domainErr, "Ignorado"))
     }
 }

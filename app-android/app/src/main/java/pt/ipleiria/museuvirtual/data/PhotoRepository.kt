@@ -20,6 +20,7 @@ import pt.ipleiria.museuvirtual.domain.CardRules
 import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
 import pt.ipleiria.museuvirtual.domain.Label
+import pt.ipleiria.museuvirtual.domain.NetworkErrors
 import pt.ipleiria.museuvirtual.domain.Photo
 import retrofit2.HttpException
 import java.io.IOException
@@ -31,6 +32,7 @@ interface PhotoRepository {
     val photos: StateFlow<List<Photo>>
     val exhibitions: StateFlow<List<Exhibition>>
     val devices: StateFlow<List<Device>>
+    val isOffline: StateFlow<Boolean> get() = AlwaysOnlineFlow
 
     /** Atualiza a coleção a partir da API apenas quando a cache expirou ou `force = true` (T047). */
     suspend fun refresh(force: Boolean = false) {}
@@ -79,6 +81,8 @@ interface PhotoRepository {
 }
 
 data class PickedPhoto(val uri: String, val width: Int, val height: Int)
+
+private val AlwaysOnlineFlow: StateFlow<Boolean> = MutableStateFlow(false)
 
 internal val DEFAULT_EXHIBITIONS = listOf(
     Exhibition("ex-ferias", "Férias", "Viagens e passeios", emptyList()),
@@ -190,7 +194,7 @@ class FakePhotoRepository : PhotoRepository {
     override suspend fun saveCard(
         id: String, title: String, description: String, memory: String, labels: List<Label>, exhibitionIds: List<String>,
     ) {
-        val validationErrors = CardRules.validate(title, labels)
+        val validationErrors = CardRules.validate(title, labels, description = description, memory = memory)
         require(validationErrors.isEmpty()) { validationErrors.values.first() }
         val confirmedLabels = labels.filter { it.confirmed }.map { it.copy(name = it.name.trim()) }
         val cleanExhibitionIds = exhibitionIds.distinct()
@@ -270,11 +274,13 @@ class CachedPhotoRepository(
         initial?.exhibitions?.takeIf { it.isNotEmpty() } ?: DEFAULT_EXHIBITIONS,
     )
     private val _devices = MutableStateFlow(DEFAULT_DEVICES)
+    private val _isOffline = MutableStateFlow(false)
     private val mutex = Mutex()
 
     override val photos: StateFlow<List<Photo>> = _photos.asStateFlow()
     override val exhibitions: StateFlow<List<Exhibition>> = _exhibitions.asStateFlow()
     override val devices: StateFlow<List<Device>> = _devices.asStateFlow()
+    override val isOffline: StateFlow<Boolean> = _isOffline.asStateFlow()
 
     override suspend fun refresh(force: Boolean) {
         val remote = api ?: return
@@ -309,6 +315,7 @@ class CachedPhotoRepository(
                 }
 
                 lastSyncedAtMillis = clock()
+                _isOffline.value = false
                 _photos.value = mergedPhotos
                 _exhibitions.value = mergedExhibitions
                 if (!remoteDevices.isNullOrEmpty()) {
@@ -317,8 +324,13 @@ class CachedPhotoRepository(
                 persistSnapshot()
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (_: Exception) {
-                // Sem backend acessível (ex.: modo local/emulador): mantém a cache existente sem repetir erros fatais.
+            } catch (_: HttpException) {
+                _isOffline.value = false
+            } catch (e: Exception) {
+                // Sem backend acessível (ex.: modo offline/emulador): sinaliza estado sem rede e mantém a cache existente.
+                if (NetworkErrors.isOffline(e) || e is IOException) {
+                    _isOffline.value = true
+                }
             }
         }
     }
@@ -364,12 +376,15 @@ class CachedPhotoRepository(
                 throw ce
             } catch (he: HttpException) {
                 if (!callerContext.isActive) throw CancellationException("Upload cancelado", he)
+                _isOffline.value = false
                 throw IOException(httpUploadErrorMessage(he.code()), he)
             } catch (ioe: IOException) {
                 if (!callerContext.isActive) throw CancellationException("Upload cancelado", ioe)
-                throw IOException(ioe.message ?: "Falha de rede ao enviar a fotografia.", ioe)
+                _isOffline.value = true
+                throw IOException(NetworkErrors.toUserMessage(ioe, "Não foi possível enviar a fotografia."), ioe)
             }
 
+            _isOffline.value = false
             mutex.withLock {
                 _photos.update { current ->
                     listOf(uploadedPhoto) + current.filterNot { it.id == uploadedPhoto.id }
@@ -419,11 +434,16 @@ class CachedPhotoRepository(
                     }
                     persistSnapshot()
                 }
+                _isOffline.value = false
                 return createdRemote
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (_: Exception) {
+            } catch (he: HttpException) {
+                _isOffline.value = false
+                if (existing != null) return existing
+            } catch (e: Exception) {
                 // Em modo sem rede, permite continuar localmente e sincronizar quando houver backend.
+                if (NetworkErrors.isOffline(e) || e is IOException) _isOffline.value = true
                 if (existing != null) return existing
             }
         }
@@ -473,15 +493,18 @@ class CachedPhotoRepository(
                         }
                     }
                     lastSyncedAtMillis = clock()
+                    _isOffline.value = false
                     persistSnapshot()
                 }
                 return finalEx
             } catch (ce: CancellationException) {
                 throw ce
             } catch (he: HttpException) {
+                _isOffline.value = false
                 throw IOException(httpExhibitionErrorMessage(he.code()), he)
             } catch (ioe: IOException) {
-                throw IOException(ioe.message ?: "Sem ligação ao servidor: não foi possível renomear a exposição.", ioe)
+                _isOffline.value = true
+                throw IOException(NetworkErrors.toUserMessage(ioe, "Não foi possível renomear a exposição."), ioe)
             }
         }
 
@@ -500,14 +523,17 @@ class CachedPhotoRepository(
                 withContext(ioDispatcher) {
                     remote.deleteExhibition(id)
                 }
+                _isOffline.value = false
             } catch (ce: CancellationException) {
                 throw ce
             } catch (he: HttpException) {
+                _isOffline.value = false
                 if (he.code() != 404) {
                     throw IOException(httpExhibitionErrorMessage(he.code()), he)
                 }
             } catch (ioe: IOException) {
-                throw IOException(ioe.message ?: "Sem ligação ao servidor: não foi possível apagar a exposição.", ioe)
+                _isOffline.value = true
+                throw IOException(NetworkErrors.toUserMessage(ioe, "Não foi possível apagar a exposição."), ioe)
             }
         }
 
@@ -588,15 +614,18 @@ class CachedPhotoRepository(
                         }
                     }
                     lastSyncedAtMillis = clock()
+                    _isOffline.value = false
                     persistSnapshot()
                 }
                 return
             } catch (ce: CancellationException) {
                 throw ce
             } catch (he: HttpException) {
+                _isOffline.value = false
                 throw IOException(httpExhibitionErrorMessage(he.code()), he)
             } catch (ioe: IOException) {
-                throw IOException(ioe.message ?: "Sem ligação ao servidor: não foi possível atualizar as fotografias da exposição.", ioe)
+                _isOffline.value = true
+                throw IOException(NetworkErrors.toUserMessage(ioe, "Não foi possível atualizar as fotografias da exposição."), ioe)
             }
         }
 
@@ -647,15 +676,18 @@ class CachedPhotoRepository(
                 mutex.withLock {
                     _photos.value = finalPhotos
                     lastSyncedAtMillis = clock()
+                    _isOffline.value = false
                     persistSnapshot()
                 }
                 return
             } catch (ce: CancellationException) {
                 throw ce
             } catch (he: HttpException) {
+                _isOffline.value = false
                 throw IOException("Erro do servidor ao gravar a ordem da coleção (HTTP ${he.code()}).", he)
             } catch (ioe: IOException) {
-                throw IOException(ioe.message ?: "Sem ligação ao servidor: não foi possível gravar a ordem da coleção.", ioe)
+                _isOffline.value = true
+                throw IOException(NetworkErrors.toUserMessage(ioe, "Não foi possível gravar a ordem da coleção."), ioe)
             }
         }
 
@@ -728,15 +760,18 @@ class CachedPhotoRepository(
                         }
                     }
                     lastSyncedAtMillis = clock()
+                    _isOffline.value = false
                     persistSnapshot()
                 }
                 return
             } catch (ce: CancellationException) {
                 throw ce
             } catch (he: HttpException) {
+                _isOffline.value = false
                 throw IOException(httpExhibitionErrorMessage(he.code()), he)
             } catch (ioe: IOException) {
-                throw IOException(ioe.message ?: "Sem ligação ao servidor: não foi possível gravar a ordem dos slots.", ioe)
+                _isOffline.value = true
+                throw IOException(NetworkErrors.toUserMessage(ioe, "Não foi possível gravar a ordem dos slots."), ioe)
             }
         }
 
@@ -751,7 +786,7 @@ class CachedPhotoRepository(
     override suspend fun saveCard(
         id: String, title: String, description: String, memory: String, labels: List<Label>, exhibitionIds: List<String>,
     ) {
-        val validationErrors = CardRules.validate(title, labels)
+        val validationErrors = CardRules.validate(title, labels, description = description, memory = memory)
         require(validationErrors.isEmpty()) { validationErrors.values.first() }
 
         val cleanTitle = title.trim()
@@ -881,14 +916,23 @@ class CachedPhotoRepository(
                 }
                 _exhibitions.value = updatedExhibitions
                 lastSyncedAtMillis = clock()
+                _isOffline.value = false
                 persistSnapshot()
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (he: HttpException) {
+            _isOffline.value = false
             throw IOException(httpSaveCardErrorMessage(he.code()), he)
         } catch (ioe: IOException) {
-            throw IOException(ioe.message ?: "Sem ligação ao servidor: não foi possível guardar a ficha.", ioe)
+            _isOffline.value = true
+            throw IOException(
+                NetworkErrors.toUserMessage(
+                    ioe,
+                    "Não foi possível guardar a ficha. Os dados preenchidos mantêm-se neste ecrã para tentares novamente.",
+                ),
+                ioe,
+            )
         }
     }
 
@@ -902,15 +946,18 @@ class CachedPhotoRepository(
                 withContext(ioDispatcher) {
                     remote.deletePhoto(id)
                 }
+                _isOffline.value = false
             } catch (ce: CancellationException) {
                 throw ce
             } catch (he: HttpException) {
+                _isOffline.value = false
                 // 404 significa que já foi apagada no servidor; prossegue para limpar a cache local.
                 if (he.code() != 404) {
                     throw IOException(httpDeletePhotoErrorMessage(he.code()), he)
                 }
             } catch (ioe: IOException) {
-                throw IOException(ioe.message ?: "Sem ligação ao servidor: não foi possível eliminar a fotografia.", ioe)
+                _isOffline.value = true
+                throw IOException(NetworkErrors.toUserMessage(ioe, "Não foi possível eliminar a fotografia."), ioe)
             }
         }
 
@@ -932,13 +979,18 @@ class CachedPhotoRepository(
         }
 
         val initial = try {
-            withContext(ioDispatcher) { remote.analyzePhoto(photoId) }
+            withContext(ioDispatcher) { remote.analyzePhoto(photoId) }.also { _isOffline.value = false }
         } catch (ce: CancellationException) {
             throw ce
         } catch (he: HttpException) {
+            _isOffline.value = false
             throw IOException(httpAnalysisErrorMessage(he.code()), he)
         } catch (ioe: IOException) {
-            throw IOException(ioe.message ?: "Falha de rede ao iniciar análise da IA.", ioe)
+            _isOffline.value = true
+            throw IOException(
+                NetworkErrors.toUserMessage(ioe, "Podes adicionar categorias manualmente ou tentar novamente quando houver rede."),
+                ioe,
+            )
         }
 
         val taskId = initial.taskId.trim()
@@ -970,13 +1022,18 @@ class CachedPhotoRepository(
                     attempts++
                     delay(pollIntervalMillis)
                     current = try {
-                        withContext(ioDispatcher) { remote.getAnalysis(taskId) }
+                        withContext(ioDispatcher) { remote.getAnalysis(taskId) }.also { _isOffline.value = false }
                     } catch (ce: CancellationException) {
                         throw ce
                     } catch (he: HttpException) {
+                        _isOffline.value = false
                         throw IOException(httpAnalysisErrorMessage(he.code()), he)
                     } catch (ioe: IOException) {
-                        throw IOException(ioe.message ?: "Falha de rede ao consultar estado da análise.", ioe)
+                        _isOffline.value = true
+                        throw IOException(
+                            NetworkErrors.toUserMessage(ioe, "Não foi possível consultar o estado da análise da IA."),
+                            ioe,
+                        )
                     }
                 }
                 else -> throw IOException("Estado de análise desconhecido: ${current.status}")
@@ -1015,6 +1072,7 @@ class CachedPhotoRepository(
 
     override suspend fun clearLocalData() = mutex.withLock {
         lastSyncedAtMillis = 0L
+        _isOffline.value = false
         _photos.value = emptyList()
         _exhibitions.value = DEFAULT_EXHIBITIONS
         _devices.value = DEFAULT_DEVICES

@@ -56,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -159,7 +161,7 @@ fun CollectionScreen(vm: PhotosViewModel, onOpen: (String) -> Unit, onAdd: () ->
             }
 
             LazyVerticalGrid(
-                GridCells.Adaptive(150.dp),
+                GridCells.Adaptive(ThumbnailSizes.COLLECTION_GRID_MIN_DP),
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -169,7 +171,12 @@ fun CollectionScreen(vm: PhotosViewModel, onOpen: (String) -> Unit, onAdd: () ->
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Coleção", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Coleção",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.semantics { heading() },
+                                )
                                 val totalLabel = if (hasActiveFilter) {
                                     "${filteredPhotos.size} de ${allPhotos.size} fotografias"
                                 } else {
@@ -467,9 +474,18 @@ private fun PhotoCard(
     onClick: () -> Unit,
     onDeleteClick: () -> Unit,
 ) {
-    OutlinedCard(Modifier.fillMaxWidth().clickable(enabled = !isDeleting, onClick = onClick)) {
+    val cardThumbDesc = when {
+        photo.hasCard -> "Abrir ficha de ${photo.title}"
+        photo.hasPendingAiLabels -> "Abrir ficha com sugestões da IA pendentes"
+        else -> "Fotografia sem ficha, toca para preencher"
+    }
+    OutlinedCard(Modifier.fillMaxWidth().clickable(enabled = !isDeleting, onClickLabel = "Editar ficha", onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-            UriImage(photo.thumbnailUri, Modifier.fillMaxSize())
+            UriImage(
+                uri = photo.thumbnailUri,
+                modifier = Modifier.fillMaxSize(),
+                contentDescription = cardThumbDesc,
+            )
             if (slotBadge != null) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -484,33 +500,44 @@ private fun PhotoCard(
                     )
                 }
             }
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(32.dp),
+            Box(
+                modifier = Modifier.align(Alignment.TopEnd).size(ThumbnailSizes.MIN_TOUCH_TARGET_DP),
+                contentAlignment = Alignment.Center,
             ) {
-                if (isDeleting) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    }
-                } else {
-                    IconButton(
-                        onClick = onDeleteClick,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Icon(
-                            Icons.Filled.Delete,
-                            contentDescription = "Eliminar ${photo.title.ifBlank { "fotografia" }}",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    if (isDeleting) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        }
+                    } else {
+                        IconButton(
+                            onClick = onDeleteClick,
+                            modifier = Modifier.size(ThumbnailSizes.MIN_TOUCH_TARGET_DP),
+                        ) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = "Eliminar ${photo.title.ifBlank { "fotografia" }}",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
         }
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (photo.hasCard) {
-                Text(photo.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    photo.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     photo.confirmedLabels.joinToString(" · ") { it.name }.ifEmpty { "Sem categorias" },
                     style = MaterialTheme.typography.bodySmall,
@@ -522,13 +549,14 @@ private fun PhotoCard(
                 Text(
                     photo.title.ifBlank { "Revisão pendente" },
                     style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text("Sugestões da IA por rever", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text("Sem ficha", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                Text("Sem ficha", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
                 Text("Toca para preencher", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
