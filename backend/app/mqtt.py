@@ -100,8 +100,11 @@ def handle_message(db: Session, topic: str, payload: bytes) -> None:
         cmd.observed_state = observed if isinstance(observed, dict) else None
         result = data.get("result")
         if result == "applied":
-            # confirmação física: o estado lido tem de bater com o pedido.
-            ok = isinstance(observed, dict) and all(observed.get(k) == v for k, v in cmd.desired_state.items())
+            # confirmação física: o estado lido tem de bater com o pedido (incluindo tipo: bool != int).
+            ok = isinstance(observed, dict) and all(
+                k in observed and type(observed[k]) is type(v) and observed[k] == v
+                for k, v in cmd.desired_state.items()
+            )
             cmd.status = "confirmed" if ok else "failed"
         elif result == "expired":
             cmd.status = "timeout"

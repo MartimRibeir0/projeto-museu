@@ -114,6 +114,11 @@ class CommandIn(Schema):
     command_id: uuid.UUID | None = None
 
 
+class DeviceConfigIn(Schema):
+    reading_interval_seconds: int = Field(ge=2, le=3600)
+    command_id: uuid.UUID | None = None
+
+
 class CommandOut(Schema):
     id: uuid.UUID
     device_id: uuid.UUID

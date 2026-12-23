@@ -26,7 +26,11 @@ public class MuseumInteraction : MonoBehaviour
 
         if (Pad.Back || Input.GetKeyDown(KeyCode.Escape))
         {
-            if (panel.IsOpen) panel.Close();
+            var devices = MuseumDeviceController.Instance;
+            var remote = RemotePad.Instance;
+            if (devices != null && devices.PanelOpen) devices.PanelOpen = false;
+            else if (remote != null && remote.PairingOpen) remote.PairingOpen = false;
+            else if (panel.IsOpen) panel.Close();
             else if (VrMode.Active) vr.Set(false);
             else BackToApp.Back();
         }
@@ -38,7 +42,11 @@ public class MuseumInteraction : MonoBehaviour
 
         reticle.gameObject.SetActive(VrMode.Active);
         if (VrMode.Active)
-            reticle.localScale = Vector3.one * (FrameAt(new Ray(head.position, head.forward), out _) ? 0.025f : 0.012f);
+        {
+            var gaze = new Ray(head.position, head.forward);
+            bool aimed = DeviceTargetAt(gaze) != null || FrameAt(gaze, out _) != null;
+            reticle.localScale = Vector3.one * (aimed ? 0.025f : 0.012f);
+        }
 
         if (panel.IsOpen && Vector3.Distance(head.position, panel.transform.position) > 2.5f) panel.Close();
     }
@@ -46,8 +54,16 @@ public class MuseumInteraction : MonoBehaviour
     void Select(Ray ray)
     {
         if (panel.IsOpen) { panel.Close(); return; }
+        var target = DeviceTargetAt(ray);
+        if (target != null) { target.Activate(); return; }
         var f = FrameAt(ray, out float dist);
         if (f != null) panel.Show(f, head, dist);
+    }
+
+    DeviceControlTarget DeviceTargetAt(Ray ray)
+    {
+        if (!Physics.Raycast(ray, out var hit, reach)) return null;
+        return hit.collider.GetComponentInParent<DeviceControlTarget>();
     }
 
     FrameInfo FrameAt(Ray ray, out float dist)

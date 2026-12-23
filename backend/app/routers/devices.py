@@ -1,7 +1,8 @@
+import logging
 import uuid
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,11 +10,14 @@ from .. import mqtt
 from ..db import get_db
 from ..deps import current_user
 from ..models import Command, Device, Reading, utcnow
-from ..schemas import CommandIn, CommandOut, DeviceOut, ReadingOut
+from ..schemas import CommandIn, CommandOut, DeviceConfigIn, DeviceOut, ReadingOut
 
 router = APIRouter(tags=["devices"], dependencies=[Depends(current_user)])
+log = logging.getLogger("museu.devices")
 
 COMMAND_TTL = timedelta(seconds=30)
+MIN_READING_INTERVAL_SECONDS = 2
+MAX_READING_INTERVAL_SECONDS = 3600
 
 
 def get_device(db: Session, device_id: uuid.UUID) -> Device:
@@ -21,6 +25,77 @@ def get_device(db: Session, device_id: uuid.UUID) -> Device:
     if device is None:
         raise HTTPException(404, "Dispositivo não encontrado")
     return device
+
+
+def validate_desired_state(kind: str, desired_state: dict) -> dict:
+    """Valida parâmetros e limites suportados por tipo de dispositivo (T112)."""
+    if not isinstance(desired_state, dict) or not desired_state:
+        raise HTTPException(400, "desiredState não pode ser vazio")
+
+    if kind == "sensor":
+        unsupported = set(desired_state) - {"readingIntervalSeconds"}
+        if unsupported:
+            raise HTTPException(
+                400,
+                f"Parâmetro(s) não suportado(s) para sensor: {', '.join(sorted(unsupported))}",
+            )
+        interval = desired_state.get("readingIntervalSeconds")
+        if isinstance(interval, bool) or not isinstance(interval, int):
+            raise HTTPException(400, "readingIntervalSeconds deve ser um número inteiro de segundos")
+        if not (MIN_READING_INTERVAL_SECONDS <= interval <= MAX_READING_INTERVAL_SECONDS):
+            raise HTTPException(
+                400,
+                f"readingIntervalSeconds fora dos limites permitidos "
+                f"({MIN_READING_INTERVAL_SECONDS}–{MAX_READING_INTERVAL_SECONDS} s)",
+            )
+        return {"readingIntervalSeconds": interval}
+
+    if kind in ("light", "fan"):
+        unsupported = set(desired_state) - {"on"}
+        if unsupported:
+            raise HTTPException(
+                400,
+                f"Parâmetro(s) não suportado(s) para {kind}: {', '.join(sorted(unsupported))}",
+            )
+        on = desired_state.get("on")
+        if not isinstance(on, bool):
+            raise HTTPException(400, "O parâmetro 'on' deve ser booleano (true/false)")
+        return {"on": on}
+
+    raise HTTPException(400, f"Tipo de dispositivo não suportado: {kind}")
+
+
+def _enqueue_command(
+    db: Session,
+    device: Device,
+    desired_state: dict,
+    command_id: uuid.UUID | None,
+) -> Command:
+    validated = validate_desired_state(device.kind, desired_state)
+    if command_id:
+        existing = db.get(Command, command_id)
+        if existing is not None:  # idempotente: mesmo commandId devolve o mesmo comando
+            if existing.device_id != device.id:
+                raise HTTPException(409, "commandId já usado noutro dispositivo")
+            return mqtt.expire_if_needed(db, existing)
+    cmd = Command(
+        id=command_id or uuid.uuid4(),
+        device_id=device.id,
+        desired_state=validated,
+        expires_at=utcnow() + COMMAND_TTL,
+    )
+    db.add(cmd)
+    db.commit()
+    mqtt.publish_command(db, cmd)
+    log.info(
+        "comando %s registado para dispositivo %s (%s): %s -> %s",
+        cmd.id,
+        device.id,
+        device.kind,
+        validated,
+        cmd.status,
+    )
+    return cmd
 
 
 @router.get("/devices", response_model=list[DeviceOut])
@@ -42,24 +117,33 @@ def latest_reading(device_id: uuid.UUID, db: Session = Depends(get_db)):
 @router.post("/devices/{device_id}/commands", status_code=202, response_model=CommandOut)
 def create_command(device_id: uuid.UUID, body: CommandIn, db: Session = Depends(get_db)):
     device = get_device(db, device_id)
-    if device.kind == "sensor":
-        raise HTTPException(400, "Sensor não aceita comandos")
-    if body.command_id:
-        existing = db.get(Command, body.command_id)
-        if existing is not None:  # idempotente: mesmo commandId devolve o mesmo comando
-            if existing.device_id != device_id:
-                raise HTTPException(409, "commandId já usado noutro dispositivo")
-            return mqtt.expire_if_needed(db, existing)
-    cmd = Command(
-        id=body.command_id or uuid.uuid4(),
-        device_id=device_id,
-        desired_state=body.desired_state,
-        expires_at=utcnow() + COMMAND_TTL,
+    return _enqueue_command(db, device, body.desired_state, body.command_id)
+
+
+@router.put("/devices/{device_id}/config", status_code=202, response_model=CommandOut)
+def update_device_config(device_id: uuid.UUID, body: DeviceConfigIn, db: Session = Depends(get_db)):
+    """Configuração remota segura e auditada de parâmetros do dispositivo (ex.: intervalo do sensor, T112)."""
+    device = get_device(db, device_id)
+    return _enqueue_command(
+        db,
+        device,
+        {"readingIntervalSeconds": body.reading_interval_seconds},
+        body.command_id,
     )
-    db.add(cmd)
-    db.commit()
-    mqtt.publish_command(db, cmd)
-    return cmd
+
+
+@router.get("/devices/{device_id}/commands", response_model=list[CommandOut])
+def list_device_commands(
+    device_id: uuid.UUID,
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """Histórico auditável de comandos e alterações de configuração do dispositivo."""
+    get_device(db, device_id)
+    cmds = db.scalars(
+        select(Command).where(Command.device_id == device_id).order_by(Command.created_at.desc()).limit(limit)
+    ).all()
+    return [mqtt.expire_if_needed(db, c) for c in cmds]
 
 
 @router.get("/commands/{command_id}", response_model=CommandOut)
