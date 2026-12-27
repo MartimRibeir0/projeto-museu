@@ -1,37 +1,55 @@
-"""HTTP inference service: the trained network as a small API (used by the backend in Docker).
+"""HTTP inference service (Keras/TensorFlow): mesma API que o serve.py anterior.
 
   uvicorn serve:app --host 0.0.0.0 --port 8001
 
-  GET  /health   -> {"status": "ok", "modelVersion": "..."}
+  GET  /health   -> {"status": "ok", "modelVersion": "...", "device": "cpu", "classes": 20}
   POST /predict  -> multipart field `file` (image), optional ?top=5
                     {"modelVersion": "...", "labels": [{"name": "golden retriever", "score": 0.82}, ...]}
 
-MODEL_CKPT chooses the checkpoint (default: the same one predict.py uses).
+MODEL_CKPT aponta para o ficheiro .keras (default: runs/modelo_museu.keras).
 """
 import io
 import os
 
-import torch
+import numpy as np
 from fastapi import FastAPI, HTTPException, Query, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from predict import DEFAULT_CKPT, load
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"  # suprimir avisos do TensorFlow
+import tensorflow as tf
 
-CKPT = os.getenv("MODEL_CKPT", DEFAULT_CKPT)
+CKPT = os.getenv("MODEL_CKPT", "runs/modelo_museu.keras")
 MAX_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
+IMG_SIZE = 64
 
-torch.set_num_threads(int(os.getenv("TORCH_THREADS", str(os.cpu_count() or 1))))
-device = "cuda" if torch.cuda.is_available() else "cpu"
-model, tf, classes, names = load(CKPT, device)
-# Stored with every AI label (Label.model_version, max 50 chars): the run folder names the model.
-MODEL_VERSION = os.getenv("MODEL_VERSION") or os.path.basename(os.path.dirname(os.path.abspath(CKPT)))[:50]
+# Classes na mesma ordem usada no treino
+CLASS_NAMES = [
+    "goldfish", "bullfrog", "tarantula", "koala", "golden retriever",
+    "tabby", "ladybug", "sulphur butterfly", "guinea pig", "orangutan",
+    "lesser panda", "academic gown", "apron", "barrel", "bow tie",
+    "chest", "dumbbell", "jinrikisha", "rocking chair", "school bus",
+]
 
-app = FastAPI(title="Museu Virtual — rede neuronal", version="1.0.0")
+model = tf.keras.models.load_model(CKPT)
+MODEL_VERSION = os.getenv("MODEL_VERSION") or os.path.splitext(os.path.basename(CKPT))[0]
+
+app = FastAPI(title="Museu Virtual — rede neuronal (Keras)", version="1.0.0")
+
+
+def preprocess(image: Image.Image) -> np.ndarray:
+    img = image.convert("RGB").resize((IMG_SIZE, IMG_SIZE))
+    x = np.array(img, dtype="float32") / 255.0
+    return np.expand_dims(x, axis=0)
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "modelVersion": MODEL_VERSION, "device": device, "classes": len(classes)}
+    return {
+        "status": "ok",
+        "modelVersion": MODEL_VERSION,
+        "device": "cpu",
+        "classes": len(CLASS_NAMES),
+    }
 
 
 @app.post("/predict")
@@ -41,13 +59,17 @@ async def predict(file: UploadFile, top: int = Query(default=5, ge=1, le=20)):
         raise HTTPException(413, "Imagem excede o tamanho máximo")
     try:
         with Image.open(io.BytesIO(data)) as im:
-            x = tf(ImageOps.exif_transpose(im).convert("RGB")).unsqueeze(0).to(device)
+            x = preprocess(ImageOps.exif_transpose(im))
     except (UnidentifiedImageError, OSError):
         raise HTTPException(415, "Ficheiro não é uma imagem válida")
-    with torch.no_grad():
-        probs = model(x).softmax(1)[0]
-    p, idx = probs.topk(min(top, len(classes)))
+
+    probs = model.predict(x, verbose=0)[0]
+    top_k = min(top, len(CLASS_NAMES))
+    idx = np.argsort(probs)[::-1][:top_k]
     return {
         "modelVersion": MODEL_VERSION,
-        "labels": [{"name": names[i], "score": round(float(s), 4)} for s, i in zip(p.tolist(), idx.tolist())],
+        "labels": [
+            {"name": CLASS_NAMES[i], "score": round(float(probs[i]), 4)}
+            for i in idx
+        ],
     }

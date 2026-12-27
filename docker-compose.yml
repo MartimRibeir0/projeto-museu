@@ -24,7 +24,7 @@ services:
   ml:
     build: ./neural_network
     environment:
-      MODEL_CKPT: runs/pretrained/vit_base_patch16_224.augreg2_in21k_ft_in1k/best.pt
+      MODEL_CKPT: runs/modelo_museu.keras
     ports:
       - "8001:8001"
     volumes:
