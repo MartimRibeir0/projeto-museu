@@ -7,7 +7,8 @@ RUN pip install --no-cache-dir \
     numpy \
     fastapi==0.115.6 \
     uvicorn==0.34.0 \
-    python-multipart==0.0.20
+    python-multipart==0.0.20 \
+    gdown==5.2.0
 COPY serve.py ./
 EXPOSE 8001
 CMD ["uvicorn", "serve:app", "--host", "0.0.0.0", "--port", "8001"]

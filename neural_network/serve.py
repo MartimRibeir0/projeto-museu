@@ -19,6 +19,14 @@ os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"  # suprimir avisos do TensorFlow
 import tensorflow as tf
 
 CKPT = os.getenv("MODEL_CKPT", "runs/modelo_museu.keras")
+GDRIVE_ID = "1wq5Q72qb3UiqJQLqpXKUty8FgrOhTlq0"
+
+if not os.path.exists(CKPT):
+    print(f"Modelo não encontrado em {CKPT}. A descarregar do Google Drive...")
+    import gdown
+    os.makedirs(os.path.dirname(CKPT), exist_ok=True)
+    gdown.download(id=GDRIVE_ID, output=CKPT, quiet=False)
+    print("Download concluído.")
 MAX_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
 IMG_SIZE = 64
 
