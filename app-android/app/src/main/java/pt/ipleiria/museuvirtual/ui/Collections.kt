@@ -17,8 +17,8 @@ data class Collection(val id: String, val photos: List<String>) {
     val title get() = collectionTitle(id)
 }
 
-/** "fotos_atoa_2" -> "Fotos atoa 2". */
-fun collectionTitle(id: String) = id.replace('_', ' ').replaceFirstChar { it.uppercase() }
+/** "fotos_atoa_2" -> "Fotos Atoa 2". */
+fun collectionTitle(id: String) = id.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
 
 fun loadCollections(assets: AssetManager): List<Collection> =
     assets.list(COLLECTIONS_DIR).orEmpty().sorted().map { id ->
