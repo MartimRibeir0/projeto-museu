@@ -100,6 +100,9 @@ fun sampleSize(width: Int, height: Int, maxPx: Int): Int {
 /**
  * Imagem de um Uri reduzida (ImageDecoder aplica a rotação EXIF). Devolve também o tamanho original.
  * null se não abrir (ficheiro estragado ou permissão perdida).
+ *
+ * Usa setTargetSize em vez de setTargetSampleSize (que só faz potências de 2 e pode devolver
+ * até 2× o maxPx pedido — ex: 2000px para maxPx=1200 numa imagem de 4000px).
  */
 fun decodeUri(context: Context, uri: Uri, maxPx: Int): Triple<ImageBitmap, Int, Int>? = try {
     var w = 0
@@ -107,7 +110,14 @@ fun decodeUri(context: Context, uri: Uri, maxPx: Int): Triple<ImageBitmap, Int, 
     val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
         w = info.size.width
         h = info.size.height
-        decoder.setTargetSampleSize(sampleSize(w, h, maxPx))
+        val longer = maxOf(w, h)
+        if (longer > maxPx) {
+            val scale = maxPx.toFloat() / longer
+            decoder.setTargetSize(
+                (w * scale).toInt().coerceAtLeast(1),
+                (h * scale).toInt().coerceAtLeast(1),
+            )
+        }
     }
     Triple(bmp.asImageBitmap(), w, h)
 } catch (e: Exception) {
