@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.Intent
 import com.google.gson.Gson
 import pt.ipleiria.museuvirtual.BuildConfig
-import java.util.UUID
+import pt.ipleiria.museuvirtual.data.Session
+import pt.ipleiria.museuvirtual.data.SessionStore
 
 /**
  * Contexto bem definido transmitido da app Android para a Activity do Unity (`contracts/v1.md` §5, T070):
@@ -48,7 +49,7 @@ data class MuseumLaunchContext(
 
     companion object {
         const val UNITY_ACTIVITY_CLASS = "com.unity3d.player.UnityPlayerGameActivity"
-        const val DEFAULT_DEMO_USER_ID = "00000000-0000-4000-8000-000000000001" // alinhado com backend/app/deps.py
+        const val DEFAULT_DEMO_USER_ID = "00000000-0000-4000-8000-000000000001" // alinhado com backend/app/auth.py
 
         const val EXTRA_MUSEUM_CONTEXT_JSON = "museumContext"
         const val EXTRA_EXHIBITION_ID = "exhibitionId"
@@ -98,29 +99,31 @@ data class MuseumLaunchContext(
     }
 }
 
-/** Gere a identidade de utilizador e o token de sessão da app (persistidos localmente, sem escrever o token em logs). */
-object MuseumSessionStore {
-    private const val PREFS_NAME = "museu_session"
-    private const val KEY_USER_ID = "userId"
-    private const val KEY_SESSION_TOKEN = "sessionToken"
+/** Sessão guardada nas preferências privadas da app (fora dos backups: `allowBackup="false"`). */
+class PrefsSessionStore(context: Context) : SessionStore {
+    private val prefs = context.getSharedPreferences("museu_session", Context.MODE_PRIVATE)
 
-    fun userId(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_USER_ID, null)?.takeIf { it.isNotBlank() }
-            ?: MuseumLaunchContext.DEFAULT_DEMO_USER_ID.also {
-                prefs.edit().putString(KEY_USER_ID, it).apply()
-            }
+    override fun read(): Session? {
+        val token = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return null
+        val userId = lastUserId() ?: return null
+        return Session(token, userId, prefs.getString(KEY_NAME, null).orEmpty(), prefs.getString(KEY_EMAIL, null).orEmpty())
     }
 
-    fun sessionToken(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_SESSION_TOKEN, null)?.takeIf { it.isNotBlank() }
-            ?: "mvp-${UUID.randomUUID()}".also {
-                prefs.edit().putString(KEY_SESSION_TOKEN, it).apply()
-            }
-    }
+    override fun lastUserId(): String? = prefs.getString(KEY_USER_ID, null)?.takeIf { it.isNotBlank() }
 
-    fun clear(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+    override fun save(session: Session) = prefs.edit()
+        .putString(KEY_TOKEN, session.token)
+        .putString(KEY_USER_ID, session.userId)
+        .putString(KEY_NAME, session.name)
+        .putString(KEY_EMAIL, session.email)
+        .apply()
+
+    override fun removeToken() = prefs.edit().remove(KEY_TOKEN).apply()
+
+    private companion object {
+        const val KEY_USER_ID = "userId"
+        const val KEY_TOKEN = "sessionToken"
+        const val KEY_NAME = "name"
+        const val KEY_EMAIL = "email"
     }
 }

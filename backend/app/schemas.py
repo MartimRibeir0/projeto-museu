@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer
 from pydantic.alias_generators import to_camel
 
 
@@ -128,3 +128,45 @@ class CommandOut(Schema):
     created_at: UtcDatetime
     updated_at: UtcDatetime
     expires_at: UtcDatetime
+
+
+class AnalysisOut(Schema):
+    task_id: uuid.UUID = Field(validation_alias="id")
+    photo_id: uuid.UUID
+    status: Literal["pending", "running", "done", "failed"]
+    labels: list[LabelOut] | None
+    model_version: str | None
+    detail: str | None
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+Email = Annotated[
+    str,
+    BeforeValidator(lambda v: v.strip().lower() if isinstance(v, str) else v),
+    Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+$"),
+]
+
+
+class RegisterIn(Schema):
+    name: str = Field(min_length=1, max_length=100)
+    email: Email
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginIn(Schema):
+    email: Email
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserOut(Schema):
+    id: uuid.UUID
+    name: str
+    email: str | None
+    can_control_devices: bool
+
+
+class SessionOut(Schema):
+    token: str
+    expires_at: UtcDatetime
+    user: UserOut

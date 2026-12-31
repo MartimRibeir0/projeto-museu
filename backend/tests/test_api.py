@@ -11,18 +11,31 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from PIL import Image  # noqa: E402
 
+from app import auth  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Device  # noqa: E402
+from app.models import Device, User  # noqa: E402
 
 API = "/api/v1"
 client = TestClient(app)
+
+
+def demo_token() -> str:
+    """Sessão da conta de demonstração, criada diretamente (o login tem testes próprios em test_auth.py)."""
+    with SessionLocal() as db:
+        user = db.get(User, auth.DEMO_USER_ID)
+        if user is None:
+            user = User(id=auth.DEMO_USER_ID, name="Demo", can_control_devices=True)
+            db.add(user)
+            db.commit()
+        return auth.create_session(db, user)[0]
 
 
 @pytest.fixture(autouse=True)
 def fresh_db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    client.headers["Authorization"] = f"Bearer {demo_token()}"
 
 
 def png(w=800, h=600) -> bytes:
@@ -185,12 +198,13 @@ def test_analyze_keeps_human_labels_and_replaces_ai_suggestions(monkeypatch):
     ])
     monkeypatch.setattr(ml, "classify", lambda data, mime: next(results))
 
-    photo = upload().json()  # upload já pede sugestões
+    photo = client.get(f"{API}/photos/{upload().json()['id']}").json()  # upload já pede sugestões
     assert {(l["name"], l["source"], l["confirmed"]) for l in photo["labels"]} == {
         ("cat", "ai", False), ("dog", "ai", False)}
 
     client.patch(f"{API}/photos/{photo['id']}", json={"labels": [{"name": "cat", "source": "human", "confirmed": True}]})
-    out = client.post(f"{API}/photos/{photo['id']}/analyze").json()
+    assert client.post(f"{API}/photos/{photo['id']}/analyze").status_code == 202
+    out = client.get(f"{API}/photos/{photo['id']}").json()
     assert [(l["name"], l["source"]) for l in out["labels"]] == [("cat", "human"), ("owl", "ai")]
     assert out["labels"][1]["modelVersion"] == "m1"
 

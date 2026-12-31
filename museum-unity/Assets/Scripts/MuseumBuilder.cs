@@ -172,6 +172,7 @@ public class MuseumBuilder : MonoBehaviour
             {
                 using var req = UnityWebRequest.Get(c.urls != null ? c.urls[photo] : $"{Application.streamingAssetsPath}/{rel}");  // API ou jar:file://...!/assets
                 req.timeout = 20;
+                if (c.urls != null) ExhibitionApi.Authorize(req);
                 yield return req.SendWebRequest();
                 if (req.result == UnityWebRequest.Result.Success) bytes = req.downloadHandler.data;
                 else Debug.LogWarning($"[MuseumBuilder] {rel}: {req.error}");

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, Uuid, false, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -9,6 +9,11 @@ from .db import Base
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def as_utc(dt: datetime) -> datetime:
+    """O SQLite devolve datas sem fuso; tudo é guardado em UTC."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 class Timestamps:
@@ -20,6 +25,19 @@ class User(Timestamps, Base):
     __tablename__ = "users"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)  # sempre em minúsculas
+    password_hash: Mapped[str | None] = mapped_column(String(200))  # vazio = não pode iniciar sessão
+    can_control_devices: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class AuthSession(Base):
+    """Sessão iniciada (T076). O token só existe no cliente; aqui fica o seu SHA-256."""
+
+    __tablename__ = "auth_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Photo(Timestamps, Base):
@@ -54,6 +72,25 @@ class Label(Base):
     source: Mapped[str] = mapped_column(String(10))  # ai | human
     model_version: Mapped[str | None] = mapped_column(String(50))
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+ACTIVE_STATUSES = ("pending", "running")
+_ACTIVE = text("status IN ('pending', 'running')")
+
+
+class AnalysisTask(Timestamps, Base):
+    """Análise de IA de uma fotografia (T074). O índice único parcial garante uma só ativa por fotografia."""
+
+    __tablename__ = "analysis_tasks"
+    __table_args__ = (
+        Index("uq_analysis_tasks_active_photo", "photo_id", unique=True, postgresql_where=_ACTIVE, sqlite_where=_ACTIVE),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    photo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | running | done | failed
+    labels: Mapped[list | None] = mapped_column(JSON)
+    model_version: Mapped[str | None] = mapped_column(String(50))
+    detail: Mapped[str | None] = mapped_column(String(200))  # motivo, se failed
 
 
 class Exhibition(Timestamps, Base):

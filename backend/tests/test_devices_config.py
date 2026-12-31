@@ -1,15 +1,11 @@
 import json
-import os
-import tempfile
 import uuid
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-_tmp = tempfile.mkdtemp(prefix="museu-dev-test-")
-os.environ.setdefault("DATABASE_URL", f"sqlite:///{_tmp}/test.db")
-os.environ.setdefault("STORAGE_DIR", f"{_tmp}/storage")
+import test_api  # noqa: F401  (configura DATABASE_URL/STORAGE_DIR antes de importar app)
 
 from app import mqtt  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
@@ -37,6 +33,7 @@ def fresh_db():
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         mqtt.seed_devices(db)
+    client.headers["Authorization"] = f"Bearer {test_api.demo_token()}"
     yield
 
 

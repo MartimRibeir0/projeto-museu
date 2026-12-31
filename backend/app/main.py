@@ -2,15 +2,17 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
-from . import config, mqtt
+from . import auth, config, mqtt
 from .db import SessionLocal
-from .routers import devices, exhibitions, photos
+from .routers import analysis, devices, exhibitions, photos
+from .routers import auth as auth_router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    if config.MQTT_HOST:
-        with SessionLocal() as db:
+    with SessionLocal() as db:
+        auth.seed_demo_user(db)
+        if config.MQTT_HOST:
             mqtt.seed_devices(db)
     mqtt.start()
     yield
@@ -27,7 +29,9 @@ def health():
     return {"status": "ok"}
 
 
+api.include_router(auth_router.router)
 api.include_router(photos.router)
+api.include_router(analysis.router)
 api.include_router(exhibitions.router)
 api.include_router(devices.router)
 app.include_router(api)

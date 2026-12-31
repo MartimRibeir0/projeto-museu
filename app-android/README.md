@@ -27,3 +27,11 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`.
 ## Limites do Uri do Photo Picker
 
 O Uri dá leitura **temporária** só a esta app: não se pode guardar para mais tarde nem passar ao Unity. Para enviar à API, ler o conteúdo logo a seguir à escolha (ou copiar para `cacheDir`) e fazer upload desse ficheiro.
+
+## Sessão na API
+
+Sem sessão, a app mostra o login (`ui/LoginScreen.kt`): entrar, criar conta ou, só em debug, "Entrar com a conta de demonstração". A sessão fica guardada entre reinícios e termina em Definições → "Logout", sem apagar os dados locais. Se a API recusar o token (401), a app volta ao login. Os dados locais só se apagam se entrar outra conta.
+
+`data/SessionManager.kt` junta o token aos pedidos à API; o Unity recebe-o no `Intent`. O botão de demonstração usa `DEMO_EMAIL`/`DEMO_PASSWORD` do `.env` da raiz (ou `-Pmuseu.demoEmail`/`-Pmuseu.demoPassword`) lidos ao compilar; em release não existe.
+
+No Android 17, com o servidor na rede local, a app pede a permissão de rede local ao entrar; sem ela o login dá erro de ligação.

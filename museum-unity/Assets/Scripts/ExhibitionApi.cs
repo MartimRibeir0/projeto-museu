@@ -84,10 +84,18 @@ public static class ExhibitionApi
         return parts.Count > 0 ? string.Join("\n\n", parts) : null;
     }
 
+    /// <summary>Junta a sessão da app (contrato v1 §5): sem ela a API responde 401 às fichas e às imagens.</summary>
+    public static void Authorize(UnityWebRequest req)
+    {
+        string token = DeviceApi.ResolveApiContext().sessionToken;
+        if (token != null) req.SetRequestHeader("Authorization", $"Bearer {token}");
+    }
+
     static IEnumerator Get(string url, Action<string> done)
     {
         using var req = UnityWebRequest.Get(url);
         req.timeout = TimeoutSeconds;
+        Authorize(req);
         yield return req.SendWebRequest();
         if (req.result == UnityWebRequest.Result.Success) done(req.downloadHandler.text);
         else Debug.LogWarning($"[ExhibitionApi] {url}: {req.error}");

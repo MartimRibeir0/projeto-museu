@@ -109,6 +109,8 @@ public static class DeviceApi
             api = PlayerPrefs.GetString(PrefApiKey, "");
         if (string.IsNullOrWhiteSpace(api))
             api = DefaultEditorApiBaseUrl;
+        if (string.IsNullOrWhiteSpace(token))
+            token = Environment.GetEnvironmentVariable("MUSEU_SESSION_TOKEN");  // Editor: token de POST /auth/login
 
         return (api.Trim().TrimEnd('/'), string.IsNullOrWhiteSpace(token) ? null : token.Trim());
     }

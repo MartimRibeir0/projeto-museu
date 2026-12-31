@@ -1,5 +1,9 @@
 package pt.ipleiria.museuvirtual.ui
 
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -19,8 +23,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -28,6 +40,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.launch
+import pt.ipleiria.museuvirtual.BuildConfig
+import pt.ipleiria.museuvirtual.data.Session
 
 /** Separadores principais da barra inferior (T016/T041). */
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -45,11 +60,59 @@ private fun NavHostController.goTab(tab: Tab) = navigate(tab.route) {
     restoreState = true
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Raiz da app: sem sessão mostra o login; com sessão, a navegação (T076). */
 @Composable
 fun MuseuApp() {
-    val nav = rememberNavController()
+    val manager = AppGraph.session
+    val session by manager.current.collectAsStateWithLifecycle()
+    val expired by manager.expired.collectAsStateWithLifecycle()
     val vm: PhotosViewModel = viewModel { PhotosViewModel(AppGraph.photos) } // um para a app toda (estado da sessão)
+    val login: LoginViewModel = viewModel { LoginViewModel(manager) }
+    val wipe: suspend () -> Unit = {
+        vm.cancelUpload()
+        vm.clearLocalData().join()
+        AppGraph.clearCaches()
+    }
+
+    val active = session
+    if (active != null) {
+        MuseuNavigation(vm, active, onLogout = { vm.viewModelScope.launch { vm.cancelUpload(); manager.logout() } })
+    } else {
+        val context = LocalContext.current
+        // Pedida só quando se tenta entrar; com ou sem ela o login segue (se falhar, mostra o erro de ligação).
+        var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
+        val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            afterPermission?.invoke()
+            afterPermission = null
+        }
+        MaterialTheme {
+            LoginScreen(
+
+                state = login.state.collectAsStateWithLifecycle().value,
+                expired = expired,
+                onSubmit = { registering, name, email, password ->
+                    val submit = {
+                        login.submit(registering, name, email, password, beforeSwitch = wipe, then = { vm.refresh(force = true) })
+                    }
+                    val needsPermission = Build.VERSION.SDK_INT >= 37 && isLocalServer(BuildConfig.API_BASE_URL) &&
+                        ContextCompat.checkSelfPermission(context, LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+                    if (needsPermission) {
+                        afterPermission = submit
+                        askLocalNetwork.launch(LOCAL_NETWORK)
+                    } else {
+                        submit()
+                    }
+                },
+                onEdit = login::clearError,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MuseuNavigation(vm: PhotosViewModel, session: Session, onLogout: () -> Unit) {
+    val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
 
     MaterialTheme {
@@ -130,7 +193,7 @@ fun MuseuApp() {
                     ControlScreen(vm)
                 }
                 composable(AppRoutes.SETTINGS) {
-                    SettingsScreen(vm, onBack = { nav.popBackStack() })
+                    SettingsScreen(vm, session, onLogout, onBack = { nav.popBackStack() })
                 }
                 composable(AppRoutes.EDIT_CARD) { entry ->
                     EditPhotoScreen(

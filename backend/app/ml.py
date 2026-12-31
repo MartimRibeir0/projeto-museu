@@ -39,6 +39,6 @@ def classify(data: bytes, mime_type: str) -> tuple[str, list[dict]]:
             out = json.load(resp)
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
         log.warning("Serviço de IA falhou: %s", e)
-        raise MLUnavailable(f"Serviço de IA indisponível: {e}") from e
+        raise MLUnavailable("Serviço de IA indisponível") from e
     labels = [l for l in out.get("labels", []) if l.get("score", 0) >= config.ML_MIN_SCORE]
     return out.get("modelVersion"), labels

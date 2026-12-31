@@ -1,11 +1,11 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import config, ml, storage
+from .. import analysis, config, ml, storage
 from ..db import get_db
 from ..deps import current_user
 from ..models import ExhibitionPhoto, Label, Photo, User
@@ -30,15 +30,22 @@ def to_out(p: Photo) -> PhotoOut:
     )
 
 
-def get_owned(db: Session, photo_id: uuid.UUID, user: User) -> Photo:
-    photo = db.get(Photo, photo_id)
-    if photo is None or photo.owner_id != user.id:
+def get_owned(db: Session, photo_id: uuid.UUID, user: User, lock: bool = False) -> Photo:
+    photo = db.get(Photo, photo_id, with_for_update=lock or None)
+    if photo is None:
         raise HTTPException(404, "Fotografia não encontrada")
+    if photo.owner_id != user.id:
+        raise HTTPException(403, "Sem permissão para aceder a esta fotografia")
     return photo
 
 
 @router.post("", status_code=201, response_model=PhotoOut)
-async def upload(file: UploadFile, db: Session = Depends(get_db), user: User = Depends(current_user)):
+async def upload(
+    file: UploadFile,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
     data = await file.read(config.MAX_UPLOAD_BYTES + 1)
     saved = storage.save_image(data)
     min_pos = db.scalar(select(func.min(Photo.position)).where(Photo.owner_id == user.id))
@@ -49,40 +56,9 @@ async def upload(file: UploadFile, db: Session = Depends(get_db), user: User = D
     photo = Photo(owner_id=user.id, position=next_pos, **saved)
     db.add(photo)
     db.commit()
-    if ml.enabled():  # sugestões automáticas; se a IA falhar o upload continua válido
-        try:
-            apply_ai_labels(photo)
-            db.commit()
-            db.refresh(photo)
-        except ml.MLUnavailable:
-            db.rollback()
-    return to_out(photo)
-
-
-def apply_ai_labels(photo: Photo) -> None:
-    """Substitui as sugestões IA ainda não confirmadas; etiquetas humanas e confirmadas ficam."""
-    data = storage.path_of("originals", photo.file_name).read_bytes()
-    model_version, suggestions = ml.classify(data, photo.mime_type)
-    kept = [l for l in photo.labels if l.source == "human" or l.confirmed]
-    names = {l.name.lower() for l in kept}
-    photo.labels = kept + [
-        Label(name=s["name"][:50], score=s["score"], source="ai", model_version=model_version, confirmed=False)
-        for s in suggestions
-        if s["name"].lower() not in names
-    ]
-
-
-@router.post("/{photo_id}/analyze", response_model=PhotoOut)
-def analyze(photo_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    """Pede sugestões à rede neuronal (síncrono) e devolve a ficha com as etiquetas `source: "ai"`."""
-    photo = get_owned(db, photo_id, user)
-    try:
-        apply_ai_labels(photo)
-    except ml.MLUnavailable as e:
-        raise HTTPException(503, str(e))
-    photo.version += 1
-    db.commit()
-    db.refresh(photo)
+    if ml.enabled():  # sugestões automáticas em segundo plano; se a IA falhar o upload continua válido
+        task, _ = analysis.request(db, photo.id)
+        background.add_task(analysis.run, task.id)
     return to_out(photo)
 
 
@@ -136,7 +112,7 @@ def get_photo(photo_id: uuid.UUID, db: Session = Depends(get_db), user: User = D
 def update_photo(
     photo_id: uuid.UUID, body: PhotoUpdate, db: Session = Depends(get_db), user: User = Depends(current_user)
 ):
-    photo = get_owned(db, photo_id, user)
+    photo = get_owned(db, photo_id, user, lock=True)  # não se cruza com o fim de uma análise
     fields = body.model_dump(exclude_unset=True)
     labels = fields.pop("labels", None)
     for k, v in fields.items():
@@ -158,13 +134,21 @@ def delete_photo(photo_id: uuid.UUID, db: Session = Depends(get_db), user: User 
     storage.delete_files(*files)  # depois do commit: se a BD falhar, os ficheiros ficam
 
 
+def _image(kind: str, name: str, media_type: str) -> FileResponse:
+    path = storage.path_of(kind, name)
+    if not path.is_file():
+        raise HTTPException(404, "Imagem não encontrada")
+    # Conteúdo pessoal: nenhuma cache partilhada o guarda e a do cliente volta a pedir autorização.
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
+
+
 @router.get("/{photo_id}/file")
 def get_file(photo_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
     photo = get_owned(db, photo_id, user)
-    return FileResponse(storage.path_of("originals", photo.file_name), media_type=photo.mime_type)
+    return _image("originals", photo.file_name, photo.mime_type)
 
 
 @router.get("/{photo_id}/thumbnail")
 def get_thumbnail(photo_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
     photo = get_owned(db, photo_id, user)
-    return FileResponse(storage.path_of("thumbs", photo.thumb_name), media_type="image/jpeg")
+    return _image("thumbs", photo.thumb_name, "image/jpeg")

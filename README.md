@@ -25,7 +25,7 @@ Plano de trabalho e progresso: [`museu_virtual_checklist_atualizada.md`](museu_v
 ## Arrancar (Docker)
 
 ```sh
-cp .env.example .env        # mudar POSTGRES_PASSWORD
+cp .env.example .env        # mudar POSTGRES_PASSWORD e DEMO_PASSWORD
 docker compose up --build
 ```
 - API: http://localhost:8000/api/v1/health
@@ -33,10 +33,15 @@ docker compose up --build
 - MQTT: `localhost:1883`
 - Rede neuronal: http://localhost:8001/health (`POST /predict` com o campo `file`)
 
+A API pede sessão: `POST /api/v1/auth/login` com `DEMO_EMAIL` e `DEMO_PASSWORD` (na página `/docs`, usar "Authorize").
+A app Android tem ecrã de login e registo; em debug mostra também um botão para a conta de demonstração, lida do `.env` ao compilar.
+Para outra conta poder controlar os dispositivos IoT: `docker compose exec backend python -m app.manage iot-grant EMAIL`.
+
 O serviço `ml` lê os pesos de `neural_network/runs/` (fora do git, por serem grandes): é preciso ter
 `neural_network/runs/pretrained/vit_base_patch16_224.augreg2_in21k_ft_in1k/best.pt` (ou mudar `MODEL_CKPT` no
-`docker-compose.yml`, p. ex. para `runs/finetune/tiny_resnet18/best.pt`). Cada fotografia enviada recebe
-logo etiquetas sugeridas (`source: "ai"`); `POST /api/v1/photos/{id}/analyze` volta a pedi-las.
+`docker-compose.yml`, p. ex. para `runs/finetune/tiny_resnet18/best.pt`). Cada fotografia enviada é
+analisada em segundo plano; `POST /api/v1/photos/{id}/analyze` volta a pedir etiquetas (`source: "ai"`) e
+`GET /api/v1/analysis/{taskId}` mostra o estado.
 
 Simulador IoT (noutro terminal):
 ```sh
@@ -55,7 +60,7 @@ alembic upgrade head              # cria dev.db (SQLite) por omissão
 uvicorn app.main:app --reload
 python -m pytest -q               # testes
 ```
-Variáveis: `DATABASE_URL` (omissão `sqlite:///./dev.db`), `STORAGE_DIR` (omissão `./storage`), `MAX_UPLOAD_BYTES` (omissão 10 MB), `MQTT_HOST` (vazio = ponte MQTT desligada; no Docker é `mqtt`), `MQTT_PORT` (omissão 1883), `ML_URL` (vazio = sem sugestões IA; no Docker é `http://ml:8001`), `ML_TOP_K` (5), `ML_MIN_SCORE` (0.05).
+Variáveis: `DATABASE_URL` (omissão `sqlite:///./dev.db`), `STORAGE_DIR` (omissão `./storage`), `MAX_UPLOAD_BYTES` (omissão 10 MB), `MQTT_HOST` (vazio = ponte MQTT desligada; no Docker é `mqtt`), `MQTT_PORT` (omissão 1883), `ML_URL` (vazio = sem sugestões IA; no Docker é `http://ml:8001`), `ML_TOP_K` (5), `ML_MIN_SCORE` (0.05), `DEMO_EMAIL` (`demo@museu.local`), `DEMO_PASSWORD` (vazio = sem login na conta de demonstração), `SESSION_TTL_DAYS` (30).
 
 Nova migração depois de mudar `app/models.py`:
 ```sh

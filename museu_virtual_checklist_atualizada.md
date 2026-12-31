@@ -1,10 +1,15 @@
 # Museu Virtual Pessoal — Checklist (atualizada)
 
-Exportado em 18/11/2026, 16:10:33. Concluídas: 54/154. Última atualização: 11/12/2026.
+Exportado em 18/11/2026, 16:10:33. Concluídas: 57/154. Última atualização: 31/12/2026.
 PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
 > Prioridade P0 = bloqueante; P1 = importante; P2 = extra.
 
 ## Registo de progresso
+
+### 2026-12-31
+- **Feito:** T074, T075, T076 (análise de IA com estado, imagens só para o dono, contas e sessões; ver nota em cada tarefa).
+- **Atalho resolvido:** utilizador de demonstração fixo sem autenticação.
+- **App Android:** ecrã de login e registo, logout nas Definições e regresso ao login quando a sessão expira; testado no emulador (Android 17). Corrigido: numa instalação nova o Android 17 bloqueava a rede local até se dar a permissão, que agora é pedida ao entrar.
 
 ### 2026-12-14
 - **Em curso:** T119, T120, T121 (RA). Em WebXR no Chrome, como `exemplo/app.js`, porque no Unity e no SceneView (nativo) os quadros piscavam e saltavam, em dois telemóveis diferentes. A app serve `assets/ar` (página + three.js, sem Internet) e as fotografias das exposições/coleções escolhidas em `http://localhost:47123/<token>/` (`ui/ArWeb.kt`) e abre o Chrome. Mira azul do hit-test; toque para pendurar com âncora; toque num quadro para o mover, mudar o tamanho, remover ou trocar a fotografia. **Falta testar no telemóvel.**
@@ -408,18 +413,21 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
   - **Passos:** Backend encaminha tarefa ao serviço ML ou módulo local, gere timeout e falhas, associa previsões ao photoId.
   - **Aceitação:** Uma imagem carregada recebe etiquetas.
   - **Prazo:** 2026-12-06
-- [ ] **T074 · TEI · P0** — Implementar endpoint de análise com estado
+- [x] **T074 · TEI · P0** — Implementar endpoint de análise com estado
   - **Passos:** Criar /analyze e /analysis/{taskId}; estado pending/running/done/failed; proteger execução contra pedidos duplicados.
   - **Aceitação:** Ciclo de vida de inferência observável.
   - **Prazo:** 2026-12-06
-- [ ] **T075 · TEI · P0** — Implementar URLs e permissões de imagem
+  - **Feito (2026-12-31):** `POST /photos/{id}/analyze` (202) e `GET /analysis/{taskId}` com estado na BD (`backend/app/analysis.py`); índice único parcial: 20 pedidos simultâneos em PostgreSQL deram uma só execução. O upload passou a analisar em segundo plano. Testes em `backend/tests/test_analysis.py`. O ciclo até `done` foi verificado com um serviço de IA simulado, falta repetir com o modelo real (T073).
+- [x] **T075 · TEI · P0** — Implementar URLs e permissões de imagem
   - **Passos:** API serve miniaturas/originais apenas para utilizador autorizado; não expor caminhos de sistema.
   - **Aceitação:** Unity/Android recebem imagens em permissões corretas.
   - **Prazo:** 2026-12-06
-- [ ] **T076 · TEI · P0** — Definir autenticação mínima coerente
+  - **Feito (2026-12-31):** Originais e miniaturas só para o dono (401 sem sessão, 403 para outra conta), `Cache-Control: private`, sem nomes nem caminhos do servidor nas respostas. App Android e Unity enviam o token (`SessionManager.kt`, `ExhibitionApi.Authorize`). **Falta** confirmar no telemóvel, com novo export do Unity.
+- [x] **T076 · TEI · P0** — Definir autenticação mínima coerente
   - **Passos:** Criar conta/identidade de demonstração, token ou sessão e autorização para fotografias; separar permissões IoT de leitura.
   - **Aceitação:** Pedidos indevidos recebem 401/403.
   - **Prazo:** 2026-12-06
+  - **Feito (2026-12-31):** Contas e sessões com token (`/auth/register`, `/login`, `/logout`, `/me`), conta de demonstração pelo `.env` (`DEMO_EMAIL`/`DEMO_PASSWORD`), leitura de dispositivos separada do controlo (`canControlDevices`, `python -m app.manage iot-grant EMAIL`). Testes em `backend/tests/test_auth.py`.
 - [ ] **T077 · Integração · P0** — DEMO 1: fotografia do telemóvel no museu
   - **Passos:** Usar uma fotografia real ou teste: importar → IA → rever → memória → associar exposição → mostrar em moldura Unity.
   - **Aceitação:** Vídeo e checklist de todos os passos até 06/12.

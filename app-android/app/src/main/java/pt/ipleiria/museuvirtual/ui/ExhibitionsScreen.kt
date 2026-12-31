@@ -76,12 +76,13 @@ fun openMuseumWithExhibition(
     vr: Boolean = false,
     legacyCollections: List<String> = emptyList(),
 ) {
+    val session = AppGraph.session.current.value ?: return  // sem sessão a app está no login
     val launchContext = MuseumLaunchContext(
         exhibitionId = exhibitionId,
         exhibitionIds = exhibitionIds.ifEmpty { listOf(exhibitionId) },
         apiBaseUrl = MuseumLaunchContext.normalizeApiBaseUrl(BuildConfig.API_BASE_URL),
-        userId = MuseumSessionStore.userId(context),
-        sessionToken = MuseumSessionStore.sessionToken(context),
+        userId = session.userId,
+        sessionToken = session.token,
         vr = vr,
         remoteToken = RemoteLink.token(context),
         legacyCollections = legacyCollections,
@@ -101,7 +102,7 @@ fun openMuseum3D(context: Context, collections: List<String>, vr: Boolean = fals
     )
 }
 
-private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"  // Android 17 (API 37)
+internal const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"  // Android 17 (API 37)
 
 /** Envia só o link (WhatsApp, etc.), para abrir direto no outro telemóvel. */
 fun shareRemoteLink(context: Context, url: String) {

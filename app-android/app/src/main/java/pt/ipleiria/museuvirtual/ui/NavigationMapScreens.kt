@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ipleiria.museuvirtual.BuildConfig
+import pt.ipleiria.museuvirtual.data.Session
 import pt.ipleiria.museuvirtual.domain.CardRules
 import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
@@ -803,10 +804,10 @@ private fun DeviceCard(device: Device, onToggle: (Boolean) -> Unit) {
     }
 }
 
-/** Ecrã Definições (T016): configuração de ambiente (API, build Unity) e gestão da cache local. */
+/** Ecrã Definições (T016): conta e logout (T076), configuração de ambiente (API, build Unity) e gestão da cache local. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: PhotosViewModel, onBack: () -> Unit) {
+fun SettingsScreen(vm: PhotosViewModel, session: Session, onLogout: () -> Unit, onBack: () -> Unit) {
     var clearedMsg by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -825,6 +826,17 @@ fun SettingsScreen(vm: PhotosViewModel, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Conta", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    SettingLine("Nome", session.name)
+                    SettingLine("Email", session.email)
+                    OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
+                        Text("Logout")
+                    }
+                }
+            }
+
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Ligação e Ambiente", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

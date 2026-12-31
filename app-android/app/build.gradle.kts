@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -6,6 +8,14 @@ plugins {
 val hasUnity = findProject(":unityLibrary") != null  // ver settings.gradle.kts
 val apiBaseUrl = ((project.findProperty("museu.apiBaseUrl") as String?) ?: "http://10.0.2.2:8000/api/v1/")
     .let { if (it.endsWith("/")) it else "$it/" }
+
+// Conta de demonstração (T076): -Pmuseu.demoPassword ou o DEMO_PASSWORD do .env do backend. Só entra no APK de debug.
+val backendEnv = Properties().apply {
+    rootProject.file("../.env").takeIf { it.exists() }?.reader()?.use { load(it) }
+}
+fun demoSetting(property: String, env: String, default: String): String =
+    ((project.findProperty(property) as String?) ?: backendEnv.getProperty(env) ?: default)
+        .trim().replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "pt.ipleiria.museuvirtual"
@@ -25,9 +35,13 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("String", "DEMO_EMAIL", "\"${demoSetting("museu.demoEmail", "DEMO_EMAIL", "demo@museu.local")}\"")
+            buildConfigField("String", "DEMO_PASSWORD", "\"${demoSetting("museu.demoPassword", "DEMO_PASSWORD", "")}\"")
             manifestPlaceholders["usesCleartextTraffic"] = true
         }
         release {
+            buildConfigField("String", "DEMO_EMAIL", "\"\"")
+            buildConfigField("String", "DEMO_PASSWORD", "\"\"")
             manifestPlaceholders["usesCleartextTraffic"] = false
         }
     }

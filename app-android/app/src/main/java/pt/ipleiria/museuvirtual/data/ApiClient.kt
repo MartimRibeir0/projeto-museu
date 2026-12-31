@@ -107,16 +107,21 @@ object ApiClient {
         isDebug: Boolean = BuildConfig.DEBUG,
         cacheDir: File? = null,
         cacheMaxBytes: Long = DEFAULT_HTTP_CACHE_BYTES,
+        session: SessionManager? = null,
     ): OkHttpClient {
         val logging = HttpLoggingInterceptor().apply {
             level = if (isDebug) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
+            redactHeader("Authorization")
         }
         val selectiveLogging = okhttp3.Interceptor { chain ->
             val req = chain.request()
             // Não ler corpos multipart no logger para preservar o streaming e o progresso real de upload (T065).
             val isMultipart = req.body?.contentType()?.type.equals("multipart", ignoreCase = true)
             if (isMultipart && isDebug) {
-                HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.HEADERS }.intercept(chain)
+                HttpLoggingInterceptor().apply {
+                    level = HttpLoggingInterceptor.Level.HEADERS
+                    redactHeader("Authorization")
+                }.intercept(chain)
             } else {
                 logging.intercept(chain)
             }
@@ -128,6 +133,11 @@ object ApiClient {
             .apply {
                 if (cacheDir != null && cacheMaxBytes > 0L) {
                     cache(Cache(cacheDir, cacheMaxBytes))
+                }
+            }
+            .apply {
+                if (session != null) {
+                    addInterceptor(session)
                 }
             }
             .addInterceptor(selectiveLogging)

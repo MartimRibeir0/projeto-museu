@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import mqtt
 from ..db import get_db
-from ..deps import current_user
+from ..deps import current_user, device_operator
 from ..models import Command, Device, Reading, utcnow
 from ..schemas import CommandIn, CommandOut, DeviceConfigIn, DeviceOut, ReadingOut
 
@@ -114,13 +114,15 @@ def latest_reading(device_id: uuid.UUID, db: Session = Depends(get_db)):
     return reading
 
 
-@router.post("/devices/{device_id}/commands", status_code=202, response_model=CommandOut)
+@router.post("/devices/{device_id}/commands", status_code=202, response_model=CommandOut,
+             dependencies=[Depends(device_operator)])
 def create_command(device_id: uuid.UUID, body: CommandIn, db: Session = Depends(get_db)):
     device = get_device(db, device_id)
     return _enqueue_command(db, device, body.desired_state, body.command_id)
 
 
-@router.put("/devices/{device_id}/config", status_code=202, response_model=CommandOut)
+@router.put("/devices/{device_id}/config", status_code=202, response_model=CommandOut,
+             dependencies=[Depends(device_operator)])
 def update_device_config(device_id: uuid.UUID, body: DeviceConfigIn, db: Session = Depends(get_db)):
     """Configuração remota segura e auditada de parâmetros do dispositivo (ex.: intervalo do sensor, T112)."""
     device = get_device(db, device_id)

@@ -55,4 +55,6 @@ Todos os ecrãs orientados a dados partilham o `PhotosViewModel` de sessão e tr
 | **Exposições** | `exposicoes` | Barra inferior / Início | Loader, erro com repetição, estado vazio com ação, listagem de exposições e criação rápida sem duplicados |
 | **Museu** | `museu` | Barra inferior / Início / Exposições | Seleção de salas/coleções, aviso quando `HAS_UNITY = false` ou sem rede local/Wi-Fi, lançamento 3D/RV e comando remoto |
 | **Controlo** | `controlo` | Barra inferior / Início | Loader, erro com atualização, estado vazio sem dispositivos, leitura de temperatura (°C) e switches de luz/ventoinha bloqueados quando offline |
-| **Definições** | `definicoes` | Início (topo / atalho) | Informação do servidor API, estado do módulo Unity, versão da app e limpeza da cache local |
+| **Definições** | `definicoes` | Início (topo / atalho) | Informação do servidor API, estado do módulo Unity, versão da app e limpeza da cache local; conta e "Logout" |
+
+Sem sessão iniciada, a app mostra só o **Login** (`ui/LoginScreen.kt`: entrar ou criar conta), fora do `NavHost`; depois de entrar começa em `inicio`.

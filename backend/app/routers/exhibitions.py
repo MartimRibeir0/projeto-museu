@@ -15,8 +15,10 @@ router = APIRouter(prefix="/exhibitions", tags=["exhibitions"])
 
 def get_owned(db: Session, exhibition_id: uuid.UUID, user: User) -> Exhibition:
     ex = db.get(Exhibition, exhibition_id)
-    if ex is None or ex.owner_id != user.id:
+    if ex is None:
         raise HTTPException(404, "Exposição não encontrada")
+    if ex.owner_id != user.id:
+        raise HTTPException(403, "Sem permissão para aceder a esta exposição")
     return ex
 
 

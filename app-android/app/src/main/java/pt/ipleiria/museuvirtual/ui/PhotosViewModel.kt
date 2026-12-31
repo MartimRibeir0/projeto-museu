@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.ImageLoader
+import coil.annotation.ExperimentalCoilApi
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,7 +18,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import pt.ipleiria.museuvirtual.BuildConfig
 import pt.ipleiria.museuvirtual.data.ApiClient
 import pt.ipleiria.museuvirtual.data.CachedPhotoRepository
 import pt.ipleiria.museuvirtual.data.ContentResolverPhotoStreamOpener
@@ -25,6 +29,7 @@ import pt.ipleiria.museuvirtual.data.LocalCollectionCache
 import pt.ipleiria.museuvirtual.data.MuseuApi
 import pt.ipleiria.museuvirtual.data.PhotoRepository
 import pt.ipleiria.museuvirtual.data.PickedPhoto
+import pt.ipleiria.museuvirtual.data.SessionManager
 import pt.ipleiria.museuvirtual.data.UploadProgress
 import pt.ipleiria.museuvirtual.domain.AiPrediction
 import pt.ipleiria.museuvirtual.domain.Device
@@ -89,9 +94,14 @@ object AppGraph {
         }
     }
 
+    val session: SessionManager by lazy {
+        val ctx = checkNotNull(appContext) { "AppGraph.init() tem de correr primeiro." }
+        SessionManager(BuildConfig.API_BASE_URL, PrefsSessionStore(ctx))
+    }
+
     val httpClient: OkHttpClient by lazy {
         val cacheDir = appContext?.cacheDir?.let { File(it, "http_cache") }
-        ApiClient.createOkHttpClient(cacheDir = cacheDir)
+        ApiClient.createOkHttpClient(cacheDir = cacheDir, session = session)
     }
 
     val api: MuseuApi by lazy { ApiClient.create(client = httpClient) }
@@ -107,6 +117,16 @@ object AppGraph {
         } else {
             FakePhotoRepository()
         }
+    }
+
+    /** Apaga respostas e imagens em cache: são da conta que saiu. */
+    @OptIn(ExperimentalCoilApi::class)
+    suspend fun clearCaches() = withContext(Dispatchers.IO) {
+        runCatching { httpClient.cache?.evictAll() }
+        val images = appContext?.let { imageLoader(it) }
+        images?.memoryCache?.clear()
+        runCatching { images?.diskCache?.clear() }
+        Unit
     }
 
     fun imageLoader(context: Context): ImageLoader {
