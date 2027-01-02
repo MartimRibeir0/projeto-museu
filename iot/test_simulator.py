@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from simulator import Actuator, Sensor
+from simulator import Actuator, Light, Sensor
 
 
 def iso(dt):
@@ -61,3 +61,23 @@ def test_sensor_interval_bounds_and_invalid_rejected():
     assert s.handle({"commandId": "b5", "desiredState": {"on": True}})["result"] == "rejected"
     assert s.handle({"desiredState": {"readingIntervalSeconds": 10}})["result"] == "rejected"
     assert s.interval_seconds == 5
+
+
+def test_light_color_and_white_exclude_each_other():
+    light = Light("light")
+    assert light.handle({"commandId": "1", "desiredState": {"on": True, "color": "#FF8800"}})["result"] == "applied"
+    assert light.state == {"on": True, "brightness": 100, "color": "#FF8800"}
+    light.handle({"commandId": "2", "desiredState": {"on": True, "colorTemperature": 6500, "brightness": 1}})
+    assert light.state == {"on": True, "brightness": 1, "colorTemperature": 6500}
+
+
+def test_light_rejects_invalid_looks():
+    light = Light("light")
+    before = dict(light.state)
+    for i, bad in enumerate([
+        {"color": "#FF0000"}, {"on": False, "brightness": 50}, {"on": True, "brightness": 0}, {"on": True, "brightness": True},
+        {"on": True, "color": "red"}, {"on": True, "color": "#000000"}, {"on": True, "color": 5},
+        {"on": True, "colorTemperature": 1699}, {"on": True, "color": "#FF0000", "colorTemperature": 3000}, {"on": True, "x": 1},
+    ]):
+        assert light.handle({"commandId": str(i), "desiredState": bad})["result"] == "rejected", bad
+    assert light.state == before

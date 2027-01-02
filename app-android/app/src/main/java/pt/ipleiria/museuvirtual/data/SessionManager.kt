@@ -21,7 +21,13 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** Sessão iniciada na API. `toString` não mostra o token, para nunca ir parar aos logs. */
-data class Session(val token: String, val userId: String, val name: String, val email: String) {
+data class Session(
+    val token: String,
+    val userId: String,
+    val name: String,
+    val email: String,
+    val canControl: Boolean = false, // dispositivos e zona física; quem decide é sempre a API (403)
+) {
     override fun toString(): String = "Session(userId=$userId, token=<redacted>)"
 }
 
@@ -41,7 +47,7 @@ private data class LoginInDto(val email: String, val password: String)
 
 private data class RegisterInDto(val name: String, val email: String, val password: String)
 
-private data class SessionUserDto(val id: String?, val name: String?, val email: String?)
+private data class SessionUserDto(val id: String?, val name: String?, val email: String?, val canControlDevices: Boolean = false)
 
 private data class SessionDto(val token: String?, val user: SessionUserDto?)
 
@@ -97,7 +103,7 @@ class SessionManager(
                 val token = dto?.token
                 val user = dto?.user
                 if (token.isNullOrBlank() || user?.id.isNullOrBlank()) throw IOException(INVALID)
-                return Session(token, user!!.id!!, user.name.orEmpty(), user.email.orEmpty())
+                return Session(token, user!!.id!!, user.name.orEmpty(), user.email.orEmpty(), user.canControlDevices)
             }
         } catch (e: JsonParseException) {
             throw IOException(INVALID, e)

@@ -10,7 +10,7 @@ Projeto de Mestrado em Engenharia Informática — UCs TEI, RVA, DDM e AAP (2026
 |-------|----------|--------|
 | `contracts/` | Contrato v1: arquitetura, JSON da API, tópicos MQTT | feito |
 | `backend/` | API FastAPI + PostgreSQL + migrações Alembic | base feita |
-| `iot/` | Simulador MQTT do módulo IoT (até haver ESP32) | feito |
+| `iot/` | Simulador MQTT do módulo IoT (até haver ESP32) e ponte para a lâmpada Xiaomi | feito; ligar e desligar testado com `yeelink.light.color5` |
 | `docs/` | ADRs e documentação técnica | iniciado |
 | `DOCUMENTACAO/` | Proposta, artigo e requisitos DDM (.docx) | — |
 | `app-android/` | App Kotlin/Jetpack Compose | coleção, fichas e exposições ligadas à API; abre o museu |
@@ -48,6 +48,19 @@ Simulador IoT (noutro terminal):
 pip install paho-mqtt==2.1.0
 python iot/simulator.py --host localhost
 ```
+
+Lâmpada Xiaomi real no lugar da luz simulada (o PC e a lâmpada na mesma rede; PowerShell):
+```powershell
+pip install paho-mqtt==2.1.0 python-miio==0.5.12
+python iot/simulator.py --no-light      # sensor e ventoinha continuam simulados
+
+# noutro terminal
+$env:XIAOMI_IP = "192.168.x.x"
+$env:XIAOMI_TOKEN = "<32 caracteres hexadecimais>"   # segredo: não pôr no git
+python iot/xiaomi_light.py
+```
+Os controlos da luz (ligar, cor, branco e brilho) no computador da entrada do museu e na app atuam na lâmpada, e mudanças feitas na app Mi Home aparecem no gémeo
+em segundos. Só funciona com lâmpadas Wi-Fi com protocolo local miIO (não com Bluetooth Mesh).
 
 ## Desenvolvimento do backend sem Docker
 

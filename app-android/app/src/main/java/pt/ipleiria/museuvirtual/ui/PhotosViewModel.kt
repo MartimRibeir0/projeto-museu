@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -32,13 +33,14 @@ import pt.ipleiria.museuvirtual.data.PickedPhoto
 import pt.ipleiria.museuvirtual.data.SessionManager
 import pt.ipleiria.museuvirtual.data.UploadProgress
 import pt.ipleiria.museuvirtual.domain.AiPrediction
-import pt.ipleiria.museuvirtual.domain.Device
+import pt.ipleiria.museuvirtual.domain.CommandStatus
 import pt.ipleiria.museuvirtual.domain.Exhibition
 import pt.ipleiria.museuvirtual.domain.GpsCoordinates
 import pt.ipleiria.museuvirtual.domain.Label
 import pt.ipleiria.museuvirtual.domain.NetworkErrors
 import pt.ipleiria.museuvirtual.domain.Photo
 import java.io.File
+import java.io.IOException
 
 /** Estado de um ecrã que carrega dados: a carregar, erro, vazio ou com conteúdo (T042). */
 sealed interface UiState<out T> {
@@ -77,6 +79,12 @@ sealed interface DeletePhotoUiState {
     data class Deleting(val photoId: String) : DeletePhotoUiState
     data class Error(val photoId: String, val message: String) : DeletePhotoUiState
 }
+
+/** Ligação à zona física: [loaded] depois da 1.ª resposta; [error] se a última atualização falhou (T113). */
+data class ZoneUiState(val loaded: Boolean = false, val error: String? = null)
+
+/** Último comando enviado a um dispositivo e o que lhe aconteceu (T114). */
+data class DeviceCommandUiState(val status: CommandStatus, val message: String)
 
 /** Dependências da app num só sítio: cliente HTTP com cache, Coil ImageLoader e repositório com cache local (T045–T047). */
 object AppGraph {
@@ -168,11 +176,6 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
     val exhibitionsState: StateFlow<UiState<List<Exhibition>>> = repo.exhibitions
         .map { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
         .catch { emit(UiState.Error(it.message ?: "Erro ao carregar exposições")) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
-
-    val devicesState: StateFlow<UiState<List<Device>>> = repo.devices
-        .map { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
-        .catch { emit(UiState.Error(it.message ?: "Erro ao carregar dispositivos")) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     val photos = repo.photos
@@ -454,7 +457,41 @@ class PhotosViewModel(private val repo: PhotoRepository) : ViewModel() {
         }
     }
 
-    fun toggleDevice(id: String, on: Boolean) = viewModelScope.launch { repo.setDevicePower(id, on) }
+    private val _zoneState = MutableStateFlow(ZoneUiState())
+    val zoneState: StateFlow<ZoneUiState> = _zoneState.asStateFlow()
+
+    private val _commandStates = MutableStateFlow<Map<String, DeviceCommandUiState>>(emptyMap())
+    val commandStates: StateFlow<Map<String, DeviceCommandUiState>> = _commandStates.asStateFlow()
+
+    suspend fun refreshZone() {
+        _zoneState.value = try {
+            repo.refreshZone()
+            ZoneUiState(loaded = true)
+        } catch (e: IOException) {
+            _zoneState.value.copy(error = e.message)
+        }
+    }
+
+    fun setDevicePower(id: String, on: Boolean) =
+        setDeviceState(id, mapOf("on" to on), if (on) "Ligar" else "Desligar")
+
+    fun setDeviceState(id: String, desired: Map<String, Any>, action: String) {
+        if (_commandStates.value[id]?.status == CommandStatus.PENDING) return
+        fun show(status: CommandStatus, message: String) =
+            _commandStates.update { it + (id to DeviceCommandUiState(status, "$action: $message")) }
+        show(CommandStatus.PENDING, "enviado, a aguardar confirmação…")
+        viewModelScope.launch {
+            try {
+                when (val status = repo.setDeviceState(id, desired)) {
+                    CommandStatus.CONFIRMED -> show(status, "confirmado pelo dispositivo.")
+                    CommandStatus.TIMEOUT -> show(status, "sem confirmação dentro do prazo.")
+                    else -> show(CommandStatus.FAILED, "o dispositivo não aplicou o comando.")
+                }
+            } catch (e: IOException) {
+                show(CommandStatus.FAILED, e.message ?: "não foi possível enviar.")
+            }
+        }
+    }
 
     fun clearLocalData(then: () -> Unit = {}) = viewModelScope.launch {
         analysisJobs.values.forEach { it.cancel() }

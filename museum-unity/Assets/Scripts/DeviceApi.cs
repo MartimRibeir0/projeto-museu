@@ -30,6 +30,7 @@ public static class DeviceApi
         public bool observedOn;
         public bool hasReadingInterval;
         public int readingIntervalSeconds;
+        public LightLook look;  // null se a luz não tiver brilho/cor
 
         /// <summary>Estado visual confirmado: apenas true quando há estado observado {"on": true}.</summary>
         public bool IsConfirmedOn => hasObservedOn && observedOn;
@@ -55,6 +56,7 @@ public static class DeviceApi
         public int desiredIntervalSeconds;
         public bool hasObservedInterval;
         public int observedIntervalSeconds;
+        public LightLook observedLook;
         public string createdAt;
         public string updatedAt;
         public string expiresAt;
@@ -130,6 +132,14 @@ public static class DeviceApi
         return $"{{\"desiredState\":{{\"on\":{(desiredOn ? "true" : "false")}}},\"commandId\":\"{EscapeJson(commandId)}\"}}";
     }
 
+    /// <summary>Corpo do comando de cor, branco ou brilho; <paramref name="desiredJson"/> vem de LightPalette.</summary>
+    public static string BuildLightCommandBody(string desiredJson, string commandId)
+    {
+        if (string.IsNullOrWhiteSpace(commandId))
+            throw new ArgumentException("commandId é obrigatório.", nameof(commandId));
+        return $"{{\"desiredState\":{desiredJson},\"commandId\":\"{EscapeJson(commandId)}\"}}";
+    }
+
     /// <summary>Constrói o corpo JSON de configuração remota de intervalo de leitura do sensor (T112).</summary>
     public static string BuildIntervalCommandBody(int intervalSeconds, string commandId)
     {
@@ -202,6 +212,7 @@ public static class DeviceApi
             device.observedOn = cmd.observedOn;
             applied = true;
         }
+        if (cmd.observedLook != null) device.look = cmd.observedLook;
         if (cmd.hasObservedInterval)
         {
             device.hasReadingInterval = true;
@@ -268,6 +279,10 @@ public static class DeviceApi
     public static IEnumerator PostIntervalCommand(string apiBaseUrl, string sessionToken, string deviceId,
         int intervalSeconds, string commandId, Action<CommandState> onSuccess, Action<string> onError) =>
         PostRawCommand(apiBaseUrl, sessionToken, deviceId, BuildIntervalCommandBody(intervalSeconds, commandId), onSuccess, onError);
+
+    public static IEnumerator PostLightCommand(string apiBaseUrl, string sessionToken, string deviceId,
+        string desiredJson, string commandId, Action<CommandState> onSuccess, Action<string> onError) =>
+        PostRawCommand(apiBaseUrl, sessionToken, deviceId, BuildLightCommandBody(desiredJson, commandId), onSuccess, onError);
 
     static IEnumerator PostRawCommand(string apiBaseUrl, string sessionToken, string deviceId,
         string jsonBody, Action<CommandState> onSuccess, Action<string> onError)
@@ -378,6 +393,7 @@ public static class DeviceApi
                 d.hasReadingInterval = true;
                 d.readingIntervalSeconds = interval;
             }
+            d.look = ParseLook(obj);
             if (!string.IsNullOrEmpty(d.id)) list.Add(d);
         }
         return list;
@@ -427,7 +443,20 @@ public static class DeviceApi
             cmd.hasObservedInterval = true;
             cmd.observedIntervalSeconds = observedInt;
         }
+        cmd.observedLook = ParseLook(obj);
         return cmd;
+    }
+
+    static LightLook ParseLook(Dictionary<string, object> obj)
+    {
+        if (!TryGetNestedInt(obj, "observedState", "brightness", out int brightness)) return null;
+        TryGetNestedInt(obj, "observedState", "colorTemperature", out int kelvin);
+        return new LightLook
+        {
+            brightness = brightness,
+            color = GetString((Dictionary<string, object>)obj["observedState"], "color"),
+            colorTemperature = kelvin,
+        };
     }
 
     static string GetString(Dictionary<string, object> obj, string key) =>

@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import pt.ipleiria.museuvirtual.BuildConfig
 import pt.ipleiria.museuvirtual.domain.AiPrediction
 import pt.ipleiria.museuvirtual.domain.CardRules
+import pt.ipleiria.museuvirtual.domain.CommandStatus
 import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
 import pt.ipleiria.museuvirtual.domain.GpsCoordinates
@@ -82,8 +83,13 @@ interface PhotoRepository {
         onStatus: (taskId: String, status: String) -> Unit = { _, _ -> },
     ): AiPrediction
 
-    /** Alterna o estado simulado/desejado de um atuador (luz/ventoinha) quando online (T016). */
-    suspend fun setDevicePower(id: String, on: Boolean) {}
+    /** Pede ao servidor o estado atual dos dispositivos (T113). */
+    suspend fun refreshZone() {}
+
+    /** Envia o estado pretendido e espera pela confirmação do dispositivo; só aí `devices` muda (T114). */
+    suspend fun setDeviceState(id: String, desired: Map<String, Any>): CommandStatus
+
+    suspend fun setDevicePower(id: String, on: Boolean): CommandStatus = setDeviceState(id, mapOf("on" to on))
 
     /** Limpa fotografias locais e repõe exposições predefinidas (ecrã Definições, T016). */
     suspend fun clearLocalData() {}
@@ -105,7 +111,7 @@ internal val DEFAULT_EXHIBITIONS = listOf(
 
 internal val DEFAULT_DEVICES = listOf(
     Device("dev-sensor-1", "sensor", "Sensor de temperatura (Sala 1)", online = true, lastSeen = "2026-12-02T14:30:00Z", temperatureC = 21.6),
-    Device("dev-light-1", "light", "Iluminação da galeria", online = true, lastSeen = "2026-12-02T14:30:00Z", isOn = true),
+    Device("dev-light-1", "light", "Iluminação da galeria", online = true, lastSeen = "2026-12-02T14:30:00Z", isOn = true, brightness = 80, colorTemperature = 4000),
     Device("dev-fan-1", "fan", "Ventoinha da zona física", online = false, lastSeen = "2026-12-02T14:10:00Z", isOn = false),
 )
 
@@ -252,10 +258,10 @@ class FakePhotoRepository : PhotoRepository {
         return AiPrediction(taskId = taskId, labels = suggested, modelVersion = modelVer)
     }
 
-    override suspend fun setDevicePower(id: String, on: Boolean) {
-        _devices.update { list ->
-            list.map { if (it.id == id && it.online && it.kind != "sensor") it.copy(isOn = on) else it }
-        }
+    override suspend fun setDeviceState(id: String, desired: Map<String, Any>): CommandStatus {
+        if (_devices.value.none { it.id == id && it.online && it.kind != "sensor" }) return CommandStatus.FAILED
+        _devices.update { list -> list.map { if (it.id == id) it.withDesired(desired) else it } }
+        return CommandStatus.CONFIRMED
     }
 
     override suspend fun clearLocalData() {
@@ -263,6 +269,18 @@ class FakePhotoRepository : PhotoRepository {
         _exhibitions.value = DEFAULT_EXHIBITIONS
         _devices.value = DEFAULT_DEVICES
     }
+}
+
+/** Dados fictícios: aplica logo o pedido, com cor e branco a excluírem-se como na lâmpada. */
+private fun Device.withDesired(desired: Map<String, Any>): Device {
+    val color = desired["color"] as? String
+    val white = desired["colorTemperature"] as? Int
+    return copy(
+        isOn = desired["on"] as? Boolean ?: isOn,
+        brightness = desired["brightness"] as? Int ?: brightness,
+        color = if (white != null) null else color ?: this.color,
+        colorTemperature = if (color != null) null else white ?: colorTemperature,
+    )
 }
 
 /**
@@ -288,7 +306,7 @@ class CachedPhotoRepository(
     private val _exhibitions = MutableStateFlow(
         initial?.exhibitions?.takeIf { it.isNotEmpty() } ?: DEFAULT_EXHIBITIONS,
     )
-    private val _devices = MutableStateFlow(DEFAULT_DEVICES)
+    private val _devices = MutableStateFlow(emptyList<Device>())
     private val _isOffline = MutableStateFlow(false)
     private val mutex = Mutex()
 
@@ -308,11 +326,11 @@ class CachedPhotoRepository(
                 val (remotePhotos, remoteExhibitions, remoteDevices) = withContext(ioDispatcher) {
                     val photosDto = remote.listPhotos()
                     val exhibitionsDto = remote.listExhibitions()
-                    val devicesDto = runCatching { remote.listDevices() }.getOrNull()
+                    val devicesDto = runCatching { fetchDevices(remote) }.getOrNull()
                     Triple(
                         photosDto.map { it.toDomain(baseUrl) },
                         exhibitionsDto.map { it.toDomain() },
-                        devicesDto?.map { it.toDomain() },
+                        devicesDto,
                     )
                 }
                 val remotePhotoIds = remotePhotos.mapTo(HashSet()) { it.id }
@@ -333,9 +351,7 @@ class CachedPhotoRepository(
                 _isOffline.value = false
                 _photos.value = mergedPhotos
                 _exhibitions.value = mergedExhibitions
-                if (!remoteDevices.isNullOrEmpty()) {
-                    _devices.value = remoteDevices
-                }
+                if (remoteDevices != null) _devices.value = remoteDevices
                 persistSnapshot()
             } catch (ce: CancellationException) {
                 throw ce
@@ -1082,10 +1098,47 @@ class CachedPhotoRepository(
         }
     }
 
-    override suspend fun setDevicePower(id: String, on: Boolean) = mutex.withLock {
-        _devices.update { list ->
-            list.map { if (it.id == id && it.online && it.kind != "sensor") it.copy(isOn = on) else it }
+    private suspend fun fetchDevices(remote: MuseuApi): List<Device> = remote.listDevices().map { dto ->
+        val device = dto.toDomain()
+        if (device.kind != "sensor") return@map device
+        val reading = try {
+            remote.latestReading(device.id)
+        } catch (e: HttpException) {
+            if (e.code() != 404) throw e
+            null  // ainda sem leituras
         }
+        device.copy(temperatureC = reading?.value ?: device.temperatureC, readingAt = reading?.measuredAt)
+    }
+
+    private suspend fun <T> zoneCall(fallback: String, call: suspend (MuseuApi) -> T): T {
+        val remote = api ?: throw IOException("Sem servidor configurado.")
+        return try {
+            withContext(ioDispatcher) { call(remote) }
+        } catch (e: HttpException) {
+            throw IOException(httpZoneErrorMessage(e.code()), e)
+        } catch (e: IOException) {
+            throw IOException(NetworkErrors.toUserMessage(e, fallback), e)
+        }
+    }
+
+    override suspend fun refreshZone() {
+        _devices.value = zoneCall("Os estados mostrados podem estar desatualizados.") { fetchDevices(it) }
+    }
+
+    override suspend fun setDeviceState(id: String, desired: Map<String, Any>): CommandStatus {
+        val body = CommandInDto(desired, UUID.randomUUID().toString())
+        var command = zoneCall("O comando pode não ter chegado.") { it.sendCommand(id, body) }
+        var polls = 0
+        while (command.toDomainStatus() == CommandStatus.PENDING && polls++ < COMMAND_MAX_POLLS) {
+            delay(pollIntervalMillis)
+            command = zoneCall("Não foi possível confirmar o comando.") { it.getCommand(command.id) }
+        }
+        val status = command.toDomainStatus()
+        val observed = command.observedState
+        if (status == CommandStatus.CONFIRMED && observed?.get("on") is Boolean) {
+            _devices.update { list -> list.map { if (it.id == id) it.withObserved(observed) else it } }
+        }
+        return if (status == CommandStatus.PENDING) CommandStatus.TIMEOUT else status
     }
 
     override suspend fun clearLocalData() = mutex.withLock {
@@ -1093,7 +1146,7 @@ class CachedPhotoRepository(
         _isOffline.value = false
         _photos.value = emptyList()
         _exhibitions.value = DEFAULT_EXHIBITIONS
-        _devices.value = DEFAULT_DEVICES
+        _devices.value = emptyList()
         withContext(ioDispatcher) { cache.clear() }
     }
 
@@ -1112,6 +1165,7 @@ class CachedPhotoRepository(
         const val DEFAULT_CACHE_TTL_MS = 60_000L // 1 minuto sem repetir GET /photos desnecessariamente
         const val DEFAULT_ANALYSIS_POLL_MS = 1_000L
         const val DEFAULT_ANALYSIS_MAX_POLLS = 30
+        private const val COMMAND_MAX_POLLS = 35 // o servidor dá o comando por expirado aos 30 s
     }
 }
 
@@ -1176,6 +1230,13 @@ private fun applyPhotoOrder(current: List<Photo>, orderedPhotoIds: List<String>)
         if (seen.add(remaining.id)) ordered += remaining
     }
     return ordered.mapIndexed { idx, p -> p.copy(position = idx) }
+}
+
+private fun httpZoneErrorMessage(code: Int): String = when (code) {
+    401 -> "Inicia sessão para ver a zona física."
+    403 -> "A tua conta não tem permissão para controlar a zona física."
+    404 -> "Dispositivo não encontrado no servidor."
+    else -> "Erro do servidor na zona física (HTTP $code)."
 }
 
 private fun httpUploadErrorMessage(code: Int): String = when (code) {

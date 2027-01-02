@@ -19,6 +19,8 @@ public class TwinDeviceVisuals : MonoBehaviour
     public const float FrameLightConfirmedOffIntensity = 0.30f;
     public const float FanTargetDegreesPerSecond = 540f;
     public const float TempMinC = 15f;
+    const float LampIntensity = 2.6f;
+    static readonly Color DefaultLampColor = new(1f, 0.90f, 0.70f);
     public const float TempMaxC = 30f;
 
     public enum IndicatorMode { Offline, ConfirmedOff, ConfirmedOn, Pending, Error, Unknown }
@@ -32,6 +34,7 @@ public class TwinDeviceVisuals : MonoBehaviour
         public bool lightConfirmedOn;
         public IndicatorMode lightIndicator;
         public string lightStatusText;
+        public LightLook lightLook;
 
         public string fanDeviceId;
         public bool fanKnown;
@@ -70,6 +73,7 @@ public class TwinDeviceVisuals : MonoBehaviour
     // Estação na secretária (Twin_DeskAnchor)
     GameObject stationRoot;
     TextMesh monitorText;
+    GameObject lightPicks;
     Light virtualLampLight;
     Material virtualLampBulbMat;
     Material lampLedMat;
@@ -139,6 +143,7 @@ public class TwinDeviceVisuals : MonoBehaviour
             lightConfirmedOn = lightConfirmedOn,
             lightIndicator = ResolveActuatorIndicator(light, lightFb),
             lightStatusText = FormatActuatorStatus(light, lightFb),
+            lightLook = light?.look,
 
             fanDeviceId = fan?.id,
             fanKnown = fan != null && fan.hasObservedOn,
@@ -218,8 +223,13 @@ public class TwinDeviceVisuals : MonoBehaviour
 
         // 1. Candeeiro virtual da secretária
         if (virtualLampLight != null)
+        {
             virtualLampLight.enabled = snap.lightConfirmedOn;
-        ApplyBulbMaterial(virtualLampBulbMat, snap.lightConfirmedOn);
+            virtualLampLight.color = snap.lightLook?.ToColor() ?? DefaultLampColor;
+            virtualLampLight.intensity = LampIntensity * (snap.lightLook != null ? Mathf.Lerp(0.15f, 1f, snap.lightLook.brightness / 100f) : 1f);
+        }
+        ApplyBulbMaterial(virtualLampBulbMat, snap.lightConfirmedOn, snap.lightLook);
+        if (lightPicks != null) lightPicks.SetActive(snap.lightLook != null);
         ApplyIndicatorColor(lampLedMat, snap.lightIndicator);
 
         // 2. Ventoinha virtual (LED + target de rotação no Update)
@@ -277,10 +287,15 @@ public class TwinDeviceVisuals : MonoBehaviour
                 {
                     bool on = dev.IsConfirmedOn;
                     if (b.lights != null)
-                        foreach (var l in b.lights) if (l != null) l.enabled = on;
+                        foreach (var l in b.lights)
+                        {
+                            if (l == null) continue;
+                            l.enabled = on;
+                            if (dev.look != null) l.color = dev.look.ToColor();
+                        }
                     if (b.bulbRenderers != null)
                         foreach (var r in b.bulbRenderers)
-                            if (r != null && r.material != null) ApplyBulbMaterial(r.material, on);
+                            if (r != null && r.material != null) ApplyBulbMaterial(r.material, on, dev.look);
                 }
             }
         }
@@ -295,7 +310,7 @@ public class TwinDeviceVisuals : MonoBehaviour
     {
         foreach (var btn in stationButtons)
         {
-            if (btn == null || btn.indicatorRenderer == null || btn.indicatorRenderer.sharedMaterial == null) continue;
+            if (btn == null || btn.pick != LightPalette.Pick.None || btn.indicatorRenderer == null || btn.indicatorRenderer.sharedMaterial == null) continue;
             var mat = btn.indicatorRenderer.sharedMaterial;
             if (btn.isRefresh)
             {
@@ -387,6 +402,14 @@ public class TwinDeviceVisuals : MonoBehaviour
         monitorText.anchor = TextAnchor.UpperLeft;
         monitorText.color = new Color(0.92f, 0.96f, 1f);
 
+        // Faixas de cor, branco e brilho na metade de baixo do ecrã: aponta-se para o valor pretendido.
+        lightPicks = new GameObject("LightPicks");
+        lightPicks.transform.SetParent(monitor.transform, false);
+        CreatePick("Cor", LightPalette.Pick.Color, new Vector3(-0.13f, -0.115f, 0f), new Vector2(0.42f, 0.13f), font);
+        CreatePick("Branco", LightPalette.Pick.White, new Vector3(0.22f, -0.077f, 0f), new Vector2(0.24f, 0.045f), font);
+        CreatePick("Brilho", LightPalette.Pick.Brightness, new Vector3(0.22f, -0.157f, 0f), new Vector2(0.24f, 0.045f), font);
+        lightPicks.SetActive(false);
+
         // 2. Candeeiro virtual (esquerda) + LED de estado + PointLight de área
         var lamp = new GameObject("VirtualLamp");
         lamp.transform.SetParent(stationRoot.transform, false);
@@ -404,8 +427,8 @@ public class TwinDeviceVisuals : MonoBehaviour
         virtualLampLight = lightGo.AddComponent<Light>();
         virtualLampLight.type = LightType.Point;
         virtualLampLight.range = 8f;
-        virtualLampLight.intensity = 2.6f;
-        virtualLampLight.color = new Color(1f, 0.90f, 0.70f);
+        virtualLampLight.intensity = LampIntensity;
+        virtualLampLight.color = DefaultLampColor;
         virtualLampLight.shadows = LightShadows.None;
         virtualLampLight.enabled = false;
 
@@ -465,6 +488,29 @@ public class TwinDeviceVisuals : MonoBehaviour
         CreateDeskButton("Vent. ON", "fan", true, false, new Vector3(0.00f, 0.04f, -0.22f), font);
         CreateDeskButton("Vent. OFF", "fan", false, false, new Vector3(0.25f, 0.04f, -0.22f), font);
         CreateDeskButton("Atualizar", null, false, true, new Vector3(0.50f, 0.04f, -0.22f), font);
+    }
+
+    void CreatePick(string label, LightPalette.Pick pick, Vector3 center, Vector2 size, Font font)
+    {
+        var mat = new Material(Shader.Find("Unlit/Texture")) { mainTexture = LightPalette.Texture(pick) };
+        var quad = Primitive(PrimitiveType.Quad, $"Pick_{label}", lightPicks.transform, center, new Vector3(size.x, size.y, 1f), mat, false);
+        quad.AddComponent<BoxCollider>().size = new Vector3(1f, 1f, 0.01f);
+        var target = quad.AddComponent<DeviceControlTarget>();
+        target.deviceKind = "light";
+        target.pick = pick;
+        target.label = label;
+
+        var tGo = new GameObject($"Label_{label}");
+        tGo.transform.SetParent(lightPicks.transform, false);
+        tGo.transform.localPosition = center + new Vector3(-size.x / 2f, size.y / 2f + 0.002f, 0f);
+        var tm = tGo.AddComponent<TextMesh>();
+        tm.font = font;
+        tGo.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+        tm.fontSize = 48;
+        tm.characterSize = 0.0036f;
+        tm.anchor = TextAnchor.LowerLeft;
+        tm.color = new Color(0.92f, 0.96f, 1f);
+        tm.text = label;
     }
 
     void CreateDeskButton(string label, string kind, bool desiredOn, bool isRefresh, Vector3 localPos, Font font)
@@ -569,19 +615,20 @@ public class TwinDeviceVisuals : MonoBehaviour
             sb.AppendLine($"Leitura: {snap.temperatureTimestamp}{intPart}");
         }
         if (snap.lightDeviceId != null) sb.AppendLine($"Luz: {snap.lightStatusText}");
+        if (snap.lightLook != null) sb.AppendLine($"Cor e brilho: {snap.lightLook.Describe()}");
         if (snap.fanDeviceId != null) sb.AppendLine($"Vent.: {snap.fanStatusText}");
-        sb.AppendLine("Olha/toca num botão abaixo.");
+        sb.AppendLine(snap.lightLook != null ? "Toca numa cor ou num botão." : "Olha/toca num botão abaixo.");
         return sb.ToString().TrimEnd();
     }
 
-    static void ApplyBulbMaterial(Material mat, bool on)
+    static void ApplyBulbMaterial(Material mat, bool on, LightLook look = null)
     {
         if (mat == null) return;
         if (on)
         {
-            mat.color = new Color(1f, 0.94f, 0.72f);
+            mat.color = look?.ToColor() ?? new Color(1f, 0.94f, 0.72f);
             mat.EnableKeyword("_EMISSION");
-            mat.SetColor("_EmissionColor", new Color(1f, 0.88f, 0.55f) * 2.2f);
+            mat.SetColor("_EmissionColor", (look?.ToColor() ?? new Color(1f, 0.88f, 0.55f)) * 2.2f);
         }
         else
         {

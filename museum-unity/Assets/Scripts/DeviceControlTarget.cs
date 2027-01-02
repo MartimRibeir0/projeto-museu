@@ -23,8 +23,16 @@ public class DeviceControlTarget : MonoBehaviour
 
     public Renderer indicatorRenderer;
 
-    public void Activate()
+    [Tooltip("Faixa de cor/branco/brilho: o valor pedido depende do ponto apontado.")]
+    public LightPalette.Pick pick;
+
+    /// <summary>Último ponto apontado na faixa (0-1, origem em baixo à esquerda).</summary>
+    public Vector2 PickedUv { get; private set; }
+
+    public void Activate(Vector3 worldPoint)
     {
+        var local = transform.InverseTransformPoint(worldPoint);
+        PickedUv = new Vector2(Mathf.Clamp01(local.x + 0.5f), Mathf.Clamp01(local.y + 0.5f));
         MuseumDeviceController.Instance?.TriggerTarget(this);
     }
 }

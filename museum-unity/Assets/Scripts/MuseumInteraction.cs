@@ -44,7 +44,7 @@ public class MuseumInteraction : MonoBehaviour
         if (VrMode.Active)
         {
             var gaze = new Ray(head.position, head.forward);
-            bool aimed = DeviceTargetAt(gaze) != null || FrameAt(gaze, out _) != null;
+            bool aimed = DeviceTargetAt(gaze, out _) != null || FrameAt(gaze, out _) != null;
             reticle.localScale = Vector3.one * (aimed ? 0.025f : 0.012f);
         }
 
@@ -54,15 +54,17 @@ public class MuseumInteraction : MonoBehaviour
     void Select(Ray ray)
     {
         if (panel.IsOpen) { panel.Close(); return; }
-        var target = DeviceTargetAt(ray);
-        if (target != null) { target.Activate(); return; }
+        var target = DeviceTargetAt(ray, out var point);
+        if (target != null) { target.Activate(point); return; }
         var f = FrameAt(ray, out float dist);
         if (f != null) panel.Show(f, head, dist);
     }
 
-    DeviceControlTarget DeviceTargetAt(Ray ray)
+    DeviceControlTarget DeviceTargetAt(Ray ray, out Vector3 point)
     {
+        point = default;
         if (!Physics.Raycast(ray, out var hit, reach)) return null;
+        point = hit.point;
         return hit.collider.GetComponentInParent<DeviceControlTarget>();
     }
 

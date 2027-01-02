@@ -3,6 +3,7 @@ package pt.ipleiria.museuvirtual.data
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import pt.ipleiria.museuvirtual.BuildConfig
 import pt.ipleiria.museuvirtual.domain.AiPrediction
+import pt.ipleiria.museuvirtual.domain.CommandStatus
 import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
 import pt.ipleiria.museuvirtual.domain.Label
@@ -87,6 +88,17 @@ data class DeviceDto(
     val observedState: Map<String, Any?>?,
 )
 
+data class ReadingDto(val value: Double, val unit: String, val measuredAt: String)
+
+/** Estado pretendido explícito (nunca "alternar"); repetir o mesmo `commandId` não cria outro comando. */
+data class CommandInDto(val desiredState: Map<String, Any>, val commandId: String)
+
+data class CommandDto(
+    val id: String,
+    val status: String, // requested | sent | confirmed | failed | timeout
+    val observedState: Map<String, Any?>? = null,
+)
+
 data class PredictionDto(val labels: List<LabelDto>, val modelVersion: String)
 
 /** Resposta de `POST /photos/{id}/analyze` e `GET /analysis/{taskId}` (contratos/v1.md §3, T066). */
@@ -162,10 +174,16 @@ fun PhotoDto.toDomain(baseUrl: String = BuildConfig.API_BASE_URL): Photo {
 
 fun ExhibitionDto.toDomain() = Exhibition(id, name, description.orEmpty(), photos.sortedBy { it.position }.map { it.photoId })
 
+fun CommandDto.toDomainStatus(): CommandStatus = when (status) {
+    "confirmed" -> CommandStatus.CONFIRMED
+    "failed" -> CommandStatus.FAILED
+    "timeout" -> CommandStatus.TIMEOUT
+    else -> CommandStatus.PENDING
+}
+
 fun DeviceDto.toDomain(): Device {
     val temp = (observedState?.get("temperature") as? Number)?.toDouble()
         ?: (observedState?.get("value") as? Number)?.toDouble()
-    val on = observedState?.get("on") as? Boolean
     return Device(
         id = id,
         kind = kind,
@@ -173,6 +191,13 @@ fun DeviceDto.toDomain(): Device {
         online = online,
         lastSeen = lastSeen,
         temperatureC = temp,
-        isOn = on,
-    )
+    ).withObserved(observedState)
 }
+
+/** Copia para o dispositivo o estado lido no próprio dispositivo (contracts/v1.md §3). */
+fun Device.withObserved(state: Map<String, Any?>?): Device = copy(
+    isOn = state?.get("on") as? Boolean,
+    brightness = (state?.get("brightness") as? Number)?.toInt(),
+    color = state?.get("color") as? String,
+    colorTemperature = (state?.get("colorTemperature") as? Number)?.toInt(),
+)

@@ -6,6 +6,9 @@ PODES FUGIR AO DESIGN FEITO PELO FIGMA, NAO TEM DE SER IGUAL
 
 ## Registo de progresso
 
+### 2027-01-02
+- **Feito:** lâmpada Xiaomi real no lugar da luz simulada (`iot/xiaomi_light.py`; instruções no `README.md`). Cor, branco e brilho no backend, na app e no museu. O ecrã Controlo da app passou a enviar comandos reais e a esperar pela confirmação. Ligar e desligar testado com `yeelink.light.color5`.
+
 ### 2026-12-31
 - **Feito:** T074, T075, T076 (análise de IA com estado, imagens só para o dono, contas e sessões; ver nota em cada tarefa).
 - **Atalho resolvido:** utilizador de demonstração fixo sem autenticação.

@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from datetime import timedelta
 
@@ -18,6 +19,7 @@ log = logging.getLogger("museu.devices")
 COMMAND_TTL = timedelta(seconds=30)
 MIN_READING_INTERVAL_SECONDS = 2
 MAX_READING_INTERVAL_SECONDS = 3600
+LIGHT_RANGES = {"brightness": (1, 100), "colorTemperature": (1700, 6500)}
 
 
 def get_device(db: Session, device_id: uuid.UUID) -> Device:
@@ -51,7 +53,8 @@ def validate_desired_state(kind: str, desired_state: dict) -> dict:
         return {"readingIntervalSeconds": interval}
 
     if kind in ("light", "fan"):
-        unsupported = set(desired_state) - {"on"}
+        look = set(LIGHT_RANGES) | {"color"} if kind == "light" else set()
+        unsupported = set(desired_state) - {"on"} - look
         if unsupported:
             raise HTTPException(
                 400,
@@ -60,7 +63,20 @@ def validate_desired_state(kind: str, desired_state: dict) -> dict:
         on = desired_state.get("on")
         if not isinstance(on, bool):
             raise HTTPException(400, "O parâmetro 'on' deve ser booleano (true/false)")
-        return {"on": on}
+        if len(desired_state) > 1 and not on:
+            raise HTTPException(400, "Cor e brilho só podem ser pedidos com 'on': true")
+        if {"color", "colorTemperature"} <= set(desired_state):
+            raise HTTPException(400, "Usa 'color' ou 'colorTemperature', não os dois")
+        for key, (low, high) in LIGHT_RANGES.items():
+            if key in desired_state and (type(desired_state[key]) is not int or not low <= desired_state[key] <= high):
+                raise HTTPException(400, f"{key} deve ser um inteiro entre {low} e {high}")
+        validated = dict(desired_state)
+        if "color" in validated:
+            color = validated["color"]
+            if not isinstance(color, str) or not re.fullmatch("#[0-9A-Fa-f]{6}", color) or color == "#000000":
+                raise HTTPException(400, "color deve ser #RRGGBB e diferente de preto (para apagar, 'on': false)")
+            validated["color"] = color.upper()
+        return validated
 
     raise HTTPException(400, f"Tipo de dispositivo não suportado: {kind}")
 

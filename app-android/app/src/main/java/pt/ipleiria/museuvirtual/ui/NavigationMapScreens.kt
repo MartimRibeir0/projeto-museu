@@ -47,7 +47,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,11 +69,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.ipleiria.museuvirtual.BuildConfig
 import pt.ipleiria.museuvirtual.data.Session
 import pt.ipleiria.museuvirtual.domain.CardRules
-import pt.ipleiria.museuvirtual.domain.Device
 import pt.ipleiria.museuvirtual.domain.Exhibition
 import pt.ipleiria.museuvirtual.domain.OrderUtils
 import pt.ipleiria.museuvirtual.domain.Photo
-import java.util.Locale
 
 /**
  * Mapa de navegação da aplicação (T016):
@@ -725,85 +722,6 @@ private fun ExhibitionRow(
     }
 }
 
-/** Ecrã Controlo (T016): estado da zona física (temperatura, luz e ventoinha) com Loading / Error / Empty. */
-@Composable
-fun ControlScreen(vm: PhotosViewModel) {
-    val state by vm.devicesState.collectAsStateWithLifecycle()
-
-    when (val s = state) {
-        UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        is UiState.Error -> EmptyState("Erro ao carregar dispositivos", s.message, Modifier.fillMaxSize()) {
-            Button(onClick = { vm.refresh(force = true) }) { Text("Atualizar") }
-        }
-        UiState.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState("Sem dispositivos configurados", "Liga o simulador MQTT ou o ESP32 da zona de exposição.") {
-                OutlinedButton(onClick = { vm.refresh(force = true) }) { Text("Procurar dispositivos") }
-            }
-        }
-        is UiState.Content -> {
-            LazyColumn(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Controlo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Zona física do museu (leituras e atuadores).",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        TextButton(onClick = { vm.refresh(force = true) }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text("Atualizar")
-                        }
-                    }
-                }
-                items(s.data, key = { it.id }) { dev ->
-                    DeviceCard(dev, onToggle = { on -> vm.toggleDevice(dev.id, on) })
-                }
-                item { Spacer(Modifier.height(12.dp)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeviceCard(device: Device, onToggle: (Boolean) -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(device.name, style = MaterialTheme.typography.titleMedium)
-                val statusLabel = if (device.online) "Online" else "Offline (indisponível)"
-                val statusColor = if (device.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                Text(
-                    statusLabel + (device.lastSeen?.let { " · $it" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = statusColor,
-                )
-            }
-            if (device.kind == "sensor") {
-                val tempTxt = device.temperatureC?.let { String.format(Locale.US, "%.1f °C", it) } ?: "-- °C"
-                Text(tempTxt, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            } else {
-                Switch(
-                    checked = device.isOn == true,
-                    onCheckedChange = onToggle,
-                    enabled = device.online,
-                )
-            }
-        }
-    }
-}
-
 /** Ecrã Definições (T016): conta e logout (T076), configuração de ambiente (API, build Unity) e gestão da cache local. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -831,6 +749,7 @@ fun SettingsScreen(vm: PhotosViewModel, session: Session, onLogout: () -> Unit, 
                     Text("Conta", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     SettingLine("Nome", session.name)
                     SettingLine("Email", session.email)
+                    SettingLine("Zona física", if (session.canControl) "Pode controlar" else "Só consulta")
                     OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
                         Text("Logout")
                     }

@@ -87,6 +87,15 @@ interface MuseuApi {
 
     @GET("devices")
     suspend fun listDevices(): List<DeviceDto>
+
+    @GET("devices/{id}/readings/latest")
+    suspend fun latestReading(@Path("id") deviceId: String): ReadingDto
+
+    @POST("devices/{id}/commands")
+    suspend fun sendCommand(@Path("id") deviceId: String, @Body body: CommandInDto): CommandDto
+
+    @GET("commands/{id}")
+    suspend fun getCommand(@Path("id") id: String): CommandDto
 }
 
 /**

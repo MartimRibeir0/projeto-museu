@@ -93,11 +93,16 @@ public class MuseumDeviceController : MonoBehaviour
             SyncVisuals();
             return;
         }
-        SendDeviceCommand(dev.id, target.desiredOn);
+        if (target.pick != LightPalette.Pick.None) SendLightPick(dev.id, target.pick, target.PickedUv);
+        else SendDeviceCommand(dev.id, target.desiredOn);
     }
 
+    /// <summary>Pede a cor, o branco ou o brilho do ponto apontado na faixa (e liga a luz).</summary>
+    public void SendLightPick(string deviceId, LightPalette.Pick pick, Vector2 uv) =>
+        SendDeviceCommand(deviceId, true, LightPalette.DesiredJson(pick, uv), LightPalette.Label(pick, uv));
+
     /// <summary>Envia comando explícito (set ON ou set OFF) com commandId idempotente e aguarda confirmação.</summary>
-    public void SendDeviceCommand(string deviceId, bool desiredOn)
+    public void SendDeviceCommand(string deviceId, bool desiredOn, string lightJson = null, string label = null)
     {
         var dev = devices.FirstOrDefault(d => d.id == deviceId);
         if (dev == null || dev.kind == "sensor") return;
@@ -107,7 +112,7 @@ public class MuseumDeviceController : MonoBehaviour
             SetFeedback(dev.id, new DeviceApi.CommandFeedback
             {
                 desiredOn = desiredOn,
-                actionLabel = desiredOn ? "Ligar" : "Desligar",
+                actionLabel = label ?? (desiredOn ? "Ligar" : "Desligar"),
                 status = "offline",
                 message = "Dispositivo offline",
                 inFlight = false,
@@ -117,7 +122,7 @@ public class MuseumDeviceController : MonoBehaviour
         }
 
         if (feedbacks.TryGetValue(dev.id, out var current) && current.inFlight) return;
-        StartCoroutine(ExecuteCommandCoroutine(dev.id, desiredOn, null));
+        StartCoroutine(ExecuteCommandCoroutine(dev.id, desiredOn, null, lightJson, label));
     }
 
     /// <summary>Envia configuração remota de intervalo de leitura para o sensor (T112, 2–3600 s).</summary>
@@ -214,14 +219,14 @@ public class MuseumDeviceController : MonoBehaviour
         SyncVisuals();
     }
 
-    IEnumerator ExecuteCommandCoroutine(string deviceId, bool desiredOn, int? intervalSeconds)
+    IEnumerator ExecuteCommandCoroutine(string deviceId, bool desiredOn, int? intervalSeconds, string lightJson = null, string label = null)
     {
         string commandId = Guid.NewGuid().ToString("D");
         var fb = new DeviceApi.CommandFeedback
         {
             commandId = commandId,
             desiredOn = desiredOn,
-            actionLabel = intervalSeconds.HasValue ? $"Intervalo: {intervalSeconds.Value} s" : (desiredOn ? "Ligar" : "Desligar"),
+            actionLabel = label ?? (intervalSeconds.HasValue ? $"Intervalo: {intervalSeconds.Value} s" : desiredOn ? "Ligar" : "Desligar"),
             status = "sending",
             message = DeviceApi.StatusLabelPt("sending"),
             inFlight = true,
@@ -233,6 +238,10 @@ public class MuseumDeviceController : MonoBehaviour
         string error = null;
         if (intervalSeconds.HasValue)
             yield return DeviceApi.PostIntervalCommand(ApiBaseUrl, sessionToken, deviceId, intervalSeconds.Value, commandId,
+                c => cmd = c,
+                e => error = e);
+        else if (lightJson != null)
+            yield return DeviceApi.PostLightCommand(ApiBaseUrl, sessionToken, deviceId, lightJson, commandId,
                 c => cmd = c,
                 e => error = e);
         else
@@ -420,6 +429,20 @@ public class MuseumDeviceController : MonoBehaviour
         GUILayout.EndArea();
     }
 
+    void DrawPick(DeviceApi.DeviceState dev, string title, LightPalette.Pick pick, float height, bool canAct, GUIStyle style)
+    {
+        GUILayout.Label(title, style);
+        var rect = GUILayoutUtility.GetRect(10f, height, GUILayout.ExpandWidth(true));
+        GUI.enabled = canAct;
+        GUI.DrawTexture(rect, LightPalette.Texture(pick), ScaleMode.StretchToFill);
+        GUI.enabled = true;
+        var e = Event.current;
+        if (!canAct || e.type != EventType.MouseDown || !rect.Contains(e.mousePosition)) return;
+        // No OnGUI o Y cresce para baixo; nas faixas, para cima.
+        SendLightPick(dev.id, pick, new Vector2((e.mousePosition.x - rect.x) / rect.width, 1f - (e.mousePosition.y - rect.y) / rect.height));
+        e.Use();
+    }
+
     void DrawDeviceCard(DeviceApi.DeviceState dev, GUIStyle label, GUIStyle sub, GUIStyle button, float bh)
     {
         GUILayout.BeginVertical(GUI.skin.box);
@@ -513,6 +536,14 @@ public class MuseumDeviceController : MonoBehaviour
                 SendDeviceCommand(dev.id, false);
             GUI.enabled = true;
             GUILayout.EndHorizontal();
+
+            if (dev.look != null)
+            {
+                GUILayout.Label($"Cor e brilho observados: {dev.look.Describe()}", sub);
+                DrawPick(dev, "Cor", LightPalette.Pick.Color, 96 * Dp, canAct, sub);
+                DrawPick(dev, "Branco (quente a frio)", LightPalette.Pick.White, bh, canAct, sub);
+                DrawPick(dev, "Brilho", LightPalette.Pick.Brightness, bh, canAct, sub);
+            }
         }
 
         GUILayout.EndVertical();

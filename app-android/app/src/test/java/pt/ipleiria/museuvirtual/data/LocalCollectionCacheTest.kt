@@ -165,5 +165,11 @@ class LocalCollectionCacheTest {
         override suspend fun removeExhibitionPhoto(exhibitionId: String, photoId: String) = Unit
 
         override suspend fun listDevices(): List<DeviceDto> = emptyList()
+
+        override suspend fun latestReading(deviceId: String): ReadingDto = error("não usado")
+
+        override suspend fun sendCommand(deviceId: String, body: CommandInDto): CommandDto = error("não usado")
+
+        override suspend fun getCommand(id: String): CommandDto = error("não usado")
     }
 }

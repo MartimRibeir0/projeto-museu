@@ -71,4 +71,23 @@ class NavigationMapTest {
         ).toDomain()
         assertEquals(true, light.isOn)
     }
+
+    @Test
+    fun corBrancoEBrilhoDaLuz() = runBlocking {
+        // Números chegam do Gson como Double.
+        val luz = DeviceDto("l1", "light", "Luz", true, null, mapOf("on" to true, "brightness" to 40.0, "color" to "#3366CC")).toDomain()
+        assertEquals(40, luz.brightness)
+        assertEquals("#3366CC", luz.color)
+
+        assertEquals("#FF0000", paletteHex(0f, 1f))
+        assertEquals("#00FF00", paletteHex(1 / 3f, 1f))
+        assertEquals("#FFFFFF", paletteHex(0.5f, 0f))
+        assertEquals("#FF0000", paletteHex(5f, 5f)) // fora da paleta não rebenta
+
+        val repo = FakePhotoRepository()
+        repo.setDeviceState("dev-light-1", mapOf("on" to true, "color" to "#FF8000"))
+        val pintada = repo.devices.value.first { it.id == "dev-light-1" }
+        assertEquals("#FF8000", pintada.color)
+        assertEquals(null, pintada.colorTemperature)
+    }
 }

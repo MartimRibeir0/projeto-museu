@@ -106,7 +106,13 @@ class PrefsSessionStore(context: Context) : SessionStore {
     override fun read(): Session? {
         val token = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return null
         val userId = lastUserId() ?: return null
-        return Session(token, userId, prefs.getString(KEY_NAME, null).orEmpty(), prefs.getString(KEY_EMAIL, null).orEmpty())
+        return Session(
+            token,
+            userId,
+            prefs.getString(KEY_NAME, null).orEmpty(),
+            prefs.getString(KEY_EMAIL, null).orEmpty(),
+            prefs.getBoolean(KEY_CAN_CONTROL, false),
+        )
     }
 
     override fun lastUserId(): String? = prefs.getString(KEY_USER_ID, null)?.takeIf { it.isNotBlank() }
@@ -116,6 +122,7 @@ class PrefsSessionStore(context: Context) : SessionStore {
         .putString(KEY_USER_ID, session.userId)
         .putString(KEY_NAME, session.name)
         .putString(KEY_EMAIL, session.email)
+        .putBoolean(KEY_CAN_CONTROL, session.canControl)
         .apply()
 
     override fun removeToken() = prefs.edit().remove(KEY_TOKEN).apply()
@@ -125,5 +132,6 @@ class PrefsSessionStore(context: Context) : SessionStore {
         const val KEY_TOKEN = "sessionToken"
         const val KEY_NAME = "name"
         const val KEY_EMAIL = "email"
+        const val KEY_CAN_CONTROL = "canControl"
     }
 }

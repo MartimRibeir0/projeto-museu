@@ -90,6 +90,17 @@ public static class DeviceApiCheck
         string apiUrl = DeviceApi.ParseContextField("{\"exhibitionId\":\"e1\",\"apiBaseUrl\":\"http://10.0.2.2:8000/api/v1\",\"sessionToken\":\"tok\"}", "apiBaseUrl");
         Check(apiUrl == "http://10.0.2.2:8000/api/v1", "apiBaseUrl de museumContext");
 
+        // 8. Cor, branco e brilho da luz.
+        Check(LightPalette.DesiredJson(LightPalette.Pick.Color, new Vector2(0f, 0f)) == "{\"on\":true,\"color\":\"#FF0000\"}", "vermelho no canto de baixo");
+        Check(LightPalette.DesiredJson(LightPalette.Pick.Color, new Vector2(0.5f, 1f)) == "{\"on\":true,\"color\":\"#FFFFFF\"}", "branco no topo da paleta");
+        Check(LightPalette.DesiredJson(LightPalette.Pick.White, new Vector2(1f, 0f)) == "{\"on\":true,\"colorTemperature\":6500}", "branco frio");
+        Check(LightPalette.DesiredJson(LightPalette.Pick.Brightness, Vector2.zero) == "{\"on\":true,\"brightness\":1}", "brilho mínimo não apaga");
+        Check(light.look == null, "luz sem brilho não mostra faixas");
+        var colorCmd = DeviceApi.ParseCommand("{\"id\":\"c4\",\"status\":\"confirmed\",\"observedState\":{\"on\":true,\"brightness\":40,\"color\":\"#3366CC\"}}");
+        Check(DeviceApi.ApplyCommandResult(light, colorCmd) && light.look.brightness == 40 && light.look.color == "#3366CC", "cor confirmada aplicada");
+        var snapColor = TwinDeviceVisuals.ComputeSnapshot(devices, readings, feedbacks, null, false);
+        Check(snapColor.lightLook.ToColor().b > snapColor.lightLook.ToColor().r && snapColor.monitorSummary.Contains("#3366CC"), "cor chega ao gémeo");
+
         Debug.Log("[DeviceApiCheck] ok");
     }
 

@@ -10,11 +10,13 @@ import argparse
 import json
 import logging
 import random
+import re
 import threading
 from collections import OrderedDict
 from datetime import datetime, timezone
 
 PREFIX = "museu/v1"
+LIGHT_ID = "00000000-0000-4000-8000-0000000000a2"
 MIN_READING_INTERVAL_SECONDS = 2
 MAX_READING_INTERVAL_SECONDS = 3600
 log = logging.getLogger("iot-sim")
@@ -37,6 +39,14 @@ class Actuator:
         self._seen: OrderedDict[str, dict] = OrderedDict()
         self._max_seen = max_seen
 
+    def valid(self, desired: dict) -> bool:
+        return set(desired) == {"on"} and isinstance(desired["on"], bool)
+
+    def write(self, desired: dict) -> bool:
+        """Atua e atualiza `state` com o observado; False se não conseguiu. No ESP32: escrever GPIO e ler de volta."""
+        self.state = {"on": desired["on"]}
+        return True
+
     def handle(self, payload: dict, now: datetime | None = None) -> dict:
         """Devolve o ack. Repetidos devolvem o ack original sem voltar a atuar."""
         cid = payload.get("commandId")
@@ -50,17 +60,45 @@ class Actuator:
         expires = payload.get("expiresAt")
         if expires and parse_iso(expires) < now:
             result = "expired"
-        elif not isinstance(desired, dict) or set(desired) != {"on"} or not isinstance(desired.get("on"), bool):
+        elif not isinstance(desired, dict) or not self.valid(desired):
             result = "rejected"
         else:
-            self.state = {"on": desired["on"]}  # no ESP32: escrever GPIO e ler de volta
-            result = "applied"
+            result = "applied" if self.write(desired) else "rejected"
 
         ack = {"commandId": cid, "result": result, "observedState": dict(self.state), "ts": now_iso()}
         self._seen[cid] = ack
         if len(self._seen) > self._max_seen:
             self._seen.popitem(last=False)
         return ack
+
+
+class Light(Actuator):
+    """Luz com brilho e cor: `color` e `colorTemperature` excluem-se, no pedido e no estado observado."""
+
+    def __init__(self, device_id: str, max_seen: int = 100):
+        super().__init__(device_id, max_seen)
+        self.state = {"on": False, "brightness": 100, "colorTemperature": 4000}
+
+    def valid(self, desired: dict) -> bool:
+        extra = set(desired) - {"on"}
+        if not isinstance(desired.get("on"), bool) or extra - {"brightness", "color", "colorTemperature"}:
+            return False
+        if extra and not desired["on"] or {"color", "colorTemperature"} <= extra:
+            return False
+        for key, low, high in (("brightness", 1, 100), ("colorTemperature", 1700, 6500)):
+            if key in desired and (type(desired[key]) is not int or not low <= desired[key] <= high):
+                return False
+        color = desired.get("color", "#FFFFFF")
+        return isinstance(color, str) and bool(re.fullmatch("#[0-9A-F]{6}", color)) and color != "#000000"
+
+    def write(self, desired: dict) -> bool:
+        state = {**self.state, **desired}
+        if "color" in desired:
+            state.pop("colorTemperature", None)
+        elif "colorTemperature" in desired:
+            state.pop("color", None)
+        self.state = state
+        return True
 
 
 class Sensor:
@@ -111,15 +149,16 @@ class Sensor:
         return ack
 
 
-def run(host: str, port: int, interval: float, sensor_id: str, light_id: str, fan_id: str) -> None:
+def run(host: str, port: int, interval: float, sensor_id: str, light_id: str | None, fan_id: str) -> None:
     import paho.mqtt.client as mqtt
 
     sensor = Sensor(sensor_id, interval_seconds=max(MIN_READING_INTERVAL_SECONDS, int(round(interval))))
     devices: dict[str, Actuator | Sensor] = {
         sensor_id: sensor,
-        light_id: Actuator(light_id),
         fan_id: Actuator(fan_id),
     }
+    if light_id:
+        devices[light_id] = Light(light_id)
     interval_changed = threading.Event()
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="museu-iot-sim")
     # LWT só cobre um tópico por ligação; usa-se o do sensor como disponibilidade do módulo.
@@ -181,8 +220,9 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=1883)
     ap.add_argument("--interval", type=float, default=5.0)
     ap.add_argument("--sensor-id", default="00000000-0000-4000-8000-0000000000a1")
-    ap.add_argument("--light-id", default="00000000-0000-4000-8000-0000000000a2")
+    ap.add_argument("--light-id", default=LIGHT_ID)
+    ap.add_argument("--no-light", action="store_true", help="não simular a luz (usar com xiaomi_light.py)")
     ap.add_argument("--fan-id", default="00000000-0000-4000-8000-0000000000a3")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    run(a.host, a.port, a.interval, a.sensor_id, a.light_id, a.fan_id)
+    run(a.host, a.port, a.interval, a.sensor_id, None if a.no_light else a.light_id, a.fan_id)

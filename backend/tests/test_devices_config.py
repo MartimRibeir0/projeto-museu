@@ -9,9 +9,10 @@ import test_api  # noqa: F401  (configura DATABASE_URL/STORAGE_DIR antes de impo
 
 from app import mqtt  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
-from app.routers import devices  # noqa: E402
+from app.routers import auth, devices  # noqa: E402
 
 _app = FastAPI()
+_app.include_router(auth.router, prefix="/api/v1")
 _app.include_router(devices.router, prefix="/api/v1")
 client = TestClient(_app)
 API = "/api/v1"
@@ -103,3 +104,25 @@ def test_ack_type_mismatch_bool_vs_int_rejected(monkeypatch):
             json.dumps({"commandId": c["id"], "result": "applied", "observedState": {"on": 1}}).encode(),
         )
     assert client.get(f"{API}/commands/{c['id']}").json()["status"] == "failed"
+
+
+def test_light_color_white_and_brightness():
+    def send(device, state):
+        return client.post(f"{API}/devices/{device}/commands", json={"desiredState": state})
+
+    r = send(LIGHT, {"on": True, "color": "#ff8800", "brightness": 40})
+    assert r.status_code == 202 and r.json()["desiredState"] == {"on": True, "color": "#FF8800", "brightness": 40}
+    assert send(LIGHT, {"on": True, "colorTemperature": 2700}).status_code == 202
+    for bad in [
+        {"color": "#FF0000"},
+        {"on": False, "brightness": 40},
+        {"on": True, "brightness": 0},
+        {"on": True, "brightness": True},
+        {"on": True, "color": "red"},
+        {"on": True, "color": "#000000"},
+        {"on": True, "color": 5},
+        {"on": True, "colorTemperature": 7000},
+        {"on": True, "color": "#FF0000", "colorTemperature": 3000},
+    ]:
+        assert send(LIGHT, bad).status_code == 400, bad
+    assert send(FAN, {"on": True, "brightness": 40}).status_code == 400

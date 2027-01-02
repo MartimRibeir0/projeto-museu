@@ -214,8 +214,15 @@ data class Device(
     val online: Boolean,
     val lastSeen: String? = null,
     val temperatureC: Double? = null,
-    val isOn: Boolean? = null,
+    val isOn: Boolean? = null, // último estado observado; null = desconhecido
+    val readingAt: String? = null,
+    val brightness: Int? = null, // 1-100; null = a luz só liga e desliga
+    val color: String? = null, // "#RRGGBB"; null quando está em branco
+    val colorTemperature: Int? = null, // K; null quando está a cores
 )
+
+/** Ciclo de um comando: só CONFIRMED quer dizer que o dispositivo atuou (contracts/v1.md §3). */
+enum class CommandStatus { PENDING, CONFIRMED, FAILED, TIMEOUT }
 
 /** Regras da ficha, iguais aos limites do backend (schemas.py) mais limites de texto para UX legível (T090). Devolve erro por campo; vazio = válida. */
 object CardRules {
